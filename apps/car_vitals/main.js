@@ -89,7 +89,8 @@ const gearOf = (x) => (typeof x === 'number' ? (x >= 3 && x <= 12 ? x - 2 : x ==
 // selector position (statusActualStageDrive), names or wire numbers (P = 1, R = 2, N = 3, D = 4), as in kit/car.js
 const STAGES = { P: 'P', R: 'R', N: 'N', D: 'D', 1: 'P', 2: 'R', 3: 'N', 4: 'D' };
 // MDrive.dataDisplayGearbox: the programme the cluster shows next to the gear (names or wire numbers)
-const PROGRAMS = { S_MINUS_PROGRAMM: 'S', M_MINUS_PROGRAMM: 'M', 1: 'S', 2: 'M' };
+// (B: an electric car's B, B_PROGRAMM, 5 in the car's catalog - shown as B alone)
+const PROGRAMS = { S_MINUS_PROGRAMM: 'S', M_MINUS_PROGRAMM: 'M', B_PROGRAMM: 'B', 1: 'S', 2: 'M', 5: 'B' };
 
 /**
  * Selector programme (D / S / M / P / R / N) from the gearbox status. Field names differ
@@ -805,6 +806,8 @@ mgu.run({
         function gearText(d) {
             const st = d.stage, m = d.gearMode || d.program;
             if (st === 'P' || st === 'R' || st === 'N') return { letter: st, num: '', est: false };
+            // (an electric car's B: alone, as its own cluster shows it)
+            if (d.program === 'B' && d.gear !== -1) return { letter: 'B', num: '', est: false };
             let g = d.gear, est = false;
             if (!G.isNum(g)) { g = d.gearGuess; est = true; }
             const letter = m === 'S' || m === 'M' ? m : 'D';
@@ -825,7 +828,8 @@ mgu.run({
             const gr = gearText(d), gy = tall ? p.y + p.h - 30 : y + 162;
             if (gr) {
                 const nw = gr.num ? cv.text(gr.num, x + w - 24, gy, gz, t.text, { align: 'right', font: 'gear' }) : 0;
-                cv.text(gr.letter, x + w - 28 - nw, gy, gz, gr.letter === 'M' ? t.crit : gr.letter === 'S' ? t.accent : t.dim, { align: 'right', font: 'gear' });
+                // (B is not in the gear face: the bold one's)
+                cv.text(gr.letter, x + w - 28 - nw, gy, gz, gr.letter === 'M' ? t.crit : gr.letter === 'S' ? t.accent : gr.letter === 'B' ? t.text : t.dim, { align: 'right', font: gr.letter === 'B' ? 'bold' : 'gear' });
                 if (gr.est) cv.text('EST.', x + w - 24, y + 36, 22, t.dim, { align: 'right', font: 'bold', spacing: 1 });
             }
         }
