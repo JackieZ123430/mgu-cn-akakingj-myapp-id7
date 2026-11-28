@@ -153,9 +153,13 @@ function list7(r, t, key, rows, focus, y0, controller, opts) {
     rows.forEach((row, i) => {
         const y = y0 + i * RH - sy;
         if (y + RH < y0 || y > bottom) return;
-        const on = i === focus && (controller || opts.always);
+        // (row.color: a row of the kit's own that must stand out, e.g. Stop all in red: a bar of its colour at its left,
+        // its name and value in it, and not lit up by itself before the controller is used - only by the controller)
+        const on = i === focus && (controller || (opts.always && !row.color));
         r.fillRect(x, y, w, RH, withAlpha('#ffffff', 0.035));
-        if (on) G.focusFill(r, t, x, y, w, RH, 2);
+        if (on && row.color) { r.fillRect(x, y, w, RH, withAlpha(row.color, 0.3)); r.fillRect(x, y, w, 2, row.color); r.fillRect(x, y + RH - 2, w, 2, row.color); }
+        else if (on) G.focusFill(r, t, x, y, w, RH, 2);
+        if (row.color) r.fillRect(x, y, 6, RH, row.color);
         r.fillRect(x, y + RH - 1, w, 1, t.line);
         const cy = y + RH / 2;
         let left = x + 28, right = x + w - 24;
@@ -164,9 +168,9 @@ function list7(r, t, key, rows, focus, y0, controller, opts) {
         if (row.kind === 'more') { const bx = x + w - 16, by = y + RH - 14; r.quad([[bx - 12, by], [bx, by], [bx, by - 12], [bx, by - 12]], on ? '#ffffff' : '#d8d7da'); right -= 24; }
         const hasVal = row.value != null && String(row.value) !== '';
         if (hasVal) {
-            r.text(fit(r, row.label, 28, right - left), left, y + 34, 28, t.text);
-            r.text(fit(r, row.value, 22, right - left), left, y + 63, 22, on ? '#e8e2de' : t.dim);
-        } else r.text(fit(r, row.label, 28, right - left), left, cy + 10, 28, t.text);
+            r.text(fit(r, row.label, 28, right - left), left, y + 34, 28, row.color && !on ? row.color : t.text);
+            r.text(fit(r, row.value, 22, right - left), left, y + 63, 22, on ? '#e8e2de' : row.color || t.dim);
+        } else r.text(fit(r, row.label, 28, right - left), left, cy + 10, 28, row.color && !on ? row.color : t.text);
         rects.push({ i, x, y: Math.max(y, y0), w, h: Math.min(y + RH, bottom) - Math.max(y, y0) });
     });
     r.noclip();
@@ -280,7 +284,8 @@ function listSheet(settings, title, opts) {
             // between the two: the divider, and an orange mark level with the focused row where it has a preview
             const bottom = BOTTOM + (r.extra || 0), px = SPLIT + 40, pw = W - px - 32;
             r.fillRect(SPLIT, y0, 1, bottom - y0, t.line);
-            const pv = this.preview();
+            // (a row not lit up - Stop all before the controller is used, list7: no preview of it either)
+            const pv = this.controller || !(rows[at] && rows[at].color) ? this.preview() : { rows: [] };
             const fr = rects.find((q) => q.i === at);
             if (fr && pv.rows.length && !this.open) { const cy = fr.y + fr.h / 2; r.line(SPLIT + 12, cy - 11, SPLIT + 22, cy, 3, t.sel || t.accent); r.line(SPLIT + 22, cy, SPLIT + 12, cy + 11, 3, t.sel || t.accent); }
             r.clip(px, y0, pw + 8, bottom - y0);

@@ -23,7 +23,12 @@ const path = require('path');
 const mgu = require('./kit/mgu');
 const { withAlpha } = require('./kit/canvas');
 const G = require('./kit/gauges');
-const { t: translate } = require('./kit/i18n');
+const { t: translate, getLanguage } = require('./kit/i18n');
+// Korean: the figures put together from numbers in its own order (the catalog can't hold "943 MB of 7.84 GB")
+const KO = () => getLanguage() === 'ko';
+const ageText = (s) => (KO() ? fmtAge(s).replace(/(\d+) d/, '$1일').replace(/(\d+) h/, '$1시간').replace(/(\d+) min/, '$1분').replace(/(\d+) s$/, '$1초') : fmtAge(s));
+const ofText = (part, whole) => (KO() ? whole + ' 중 ' + part : part + ' of ' + whole);
+const minAgo = (v) => (KO() ? Math.round(-v / 60) + '분' : Math.round(-v / 60) + ' min');
 const { Sampler, group, sortRows, SORT_FIRST, breakdown, fmtBytes, fmtAge } = require('./procs');
 const { SampleSampler } = require('./sample');
 
@@ -235,7 +240,7 @@ mgu.run({
             const m = snap.mem, ex = G.pageBottom(cv) - G.BOTTOM;
             if (m) {
                 const frac = m.used / m.total, parts = breakdown(snap);
-                tile(cv, t, 0, 5, 'Memory in use', pct(frac * 100) + ' %', fmtBytes(m.used) + ' of ' + fmtBytes(m.total), pressure(t, frac));
+                tile(cv, t, 0, 5, 'Memory in use', pct(frac * 100) + ' %', ofText(fmtBytes(m.used), fmtBytes(m.total)), pressure(t, frac));
                 tile(cv, t, 1, 5, 'iDrive apps', fmtBytes(parts.apps), 'and MainApp', t.text);
                 // (named: the largest of them, as many as fit; none where the head unit hides them)
                 const progs = snap.restricted ? [] : rows(true, 'mem').filter((r) => r.kind !== 'app').map((r) => r.label);
@@ -277,7 +282,7 @@ mgu.run({
             G.chart(cv, t, 820, 226, 740, q.y + q.h - 226 - 52, {
                 xMin: -HISTORY_S, xMax: 0, yMin: 0, yMax: 100, xStep: 60, yStep: 25,
                 // (no label at the left end: it would sit on the 0 %)
-                xFmt: (v) => (v === 0 ? 'now' : v <= -HISTORY_S ? '' : Math.round(-v / 60) + ' min'), yFmt: (v) => v + '%',
+                xFmt: (v) => (v === 0 ? 'now' : v <= -HISTORY_S ? '' : minAgo(v)), yFmt: (v) => v + '%',
                 series: [
                     { pts: memPts, color: memCol, fill: 0.18, width: 2.5 },
                     { pts: cpuPts, color: t.cold, width: 2 },
@@ -290,7 +295,7 @@ mgu.run({
             legend(cv, t, lx, ly, 'Processor  ' + (snap.cpu ? pct(snap.cpu.busy) + ' %' : '--'), t.cold);
             const facts = [snap.procs.length + (snap.procs.length === 1 ? ' process' : ' processes')];
             if (snap.ncpu) facts.push(snap.ncpu + ' cores');
-            if (snap.uptime != null) facts.push('up ' + fmtAge(snap.uptime));
+            if (snap.uptime != null) facts.push(KO() ? '켜진 지 ' + ageText(snap.uptime) : 'up ' + fmtAge(snap.uptime));
             cv.text(facts.join('  ·  '), 1552, ly, 20, t.dim, { align: 'right' });
             return ex;
         }
@@ -485,7 +490,7 @@ mgu.run({
                 const pr = r.procs[0];
                 const states = { R: 'running', S: 'sleeping', D: 'waiting on a device', T: 'stopped', Z: 'ended (zombie)', I: 'idle' };
                 const facts = ['PID ' + pr.pid, 'parent ' + pr.ppid, states[pr.state] || pr.state];
-                if (pr.age != null) facts.push('running for ' + fmtAge(pr.age));
+                if (pr.age != null) facts.push(KO() ? ageText(pr.age) + ' 동안 실행 중' : 'running for ' + fmtAge(pr.age));
                 row(y, 'Process', facts.join('  ·  '));
                 y += 40;
                 if (pr.file != null) { row(y, 'Files, shared', fmtBytes(pr.file) + '  ·  shared memory ' + fmtBytes(pr.shm)); y += 40; }
@@ -532,7 +537,7 @@ mgu.run({
             for (let v = yMin; v <= yMax + 1e-9; v += step) labelW = Math.max(labelW, cv.textWidth(yFmt(v), 16));
             G.chart(cv, t, x, y + 18, w, h - 18, {
                 xMin: -HISTORY_S, xMax: 0, yMin, yMax, xStep: 60, yStep: step, padLeft: Math.ceil(labelW) + 14, yFmt,
-                xFmt: (v) => (v === 0 ? 'now' : v <= -HISTORY_S ? '' : Math.round(-v / 60) + ' min'),
+                xFmt: (v) => (v === 0 ? 'now' : v <= -HISTORY_S ? '' : minAgo(v)),
                 series: [{ pts, color: growCol(t, r.grow, t.accent), fill: 0.18, width: 2.5 }],
                 empty: 'Collecting...',
             });
