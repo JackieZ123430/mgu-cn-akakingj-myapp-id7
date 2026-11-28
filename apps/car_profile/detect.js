@@ -45,9 +45,23 @@ const kindOf = (f) => (f.phev ? 'phev' : f.m ? 'm' : f.fuel === 'diesel' || f.fu
  * torque under 100 is taken as kgm (x 9.80665). Kept only within 60 - 600 kW and 150 - 1000 Nm, with the power at
  * 0.2 - 0.9 kW a Nm (every G20 is 0.34 - 0.65); 65535 or 0: none.
  */
-function sportMax(v) {
-    const p = v && v.displayMaximumValuePower, t0 = v && v.displayMaximumValueTorque;
-    const t = typeof t0 === 'number' && t0 > 0 && t0 < 100 ? Math.round(t0 * 9.80665) : t0;
+/*
+ * The Sport Display's most power and torque come in the unit its own display is set to (Vehicle.
+ * statusNewCurrentUnitsStatusExt: unitOfMeasurementPowerSportMode KW 1 / PS 2, unitOfMeasurementTorqueSportMode NM 1 /
+ * LB_MINUS_FT 2 / KGM 3). 1.15.6: an X6 diesel set to PS sent 265 (265 PS, 195 kW), read as 265 kW (355 hp); a G20 set
+ * to kW sends 135. Without the unit (none come yet, or DEFAULT): power as kW, torque as kgm when under 100, as before.
+ */
+const POWER_UNITS = { 1: 'KW', 2: 'PS', KW: 'KW', PS: 'PS' };
+const TORQUE_UNITS = { 1: 'NM', 2: 'LBFT', 3: 'KGM', NM: 'NM', LB_MINUS_FT: 'LBFT', KGM: 'KGM' };
+const KW_PER = { KW: 1, PS: 0.73549875 }, NM_PER = { NM: 1, LBFT: 1.35581795, KGM: 9.80665 };
+/** { power: 'KW' | 'PS' | null, torque: 'NM' | 'LBFT' | 'KGM' | null } from statusNewCurrentUnitsStatusExt */
+function sportUnits(v) {
+    return { power: (v && POWER_UNITS[v.unitOfMeasurementPowerSportMode]) || null, torque: (v && TORQUE_UNITS[v.unitOfMeasurementTorqueSportMode]) || null };
+}
+function sportMax(v, units) {
+    const u = units || {}, p0 = v && v.displayMaximumValuePower, t0 = v && v.displayMaximumValueTorque;
+    const p = typeof p0 === 'number' && p0 > 0 ? p0 * KW_PER[u.power || 'KW'] : p0;
+    const t = typeof t0 === 'number' && t0 > 0 ? (u.torque ? t0 * NM_PER[u.torque] : t0 < 100 ? t0 * 9.80665 : t0) : t0;
     const kw = typeof p === 'number' && p >= 60 && p <= 600 ? Math.round(p) : null;
     const nm = typeof t === 'number' && t >= 150 && t <= 1000 ? Math.round(t) : null;
     if (kw && nm && (kw / nm < 0.2 || kw / nm > 0.9)) return { kw: null, nm: null };
@@ -69,6 +83,14 @@ function create(opts) {
         kind = k;
         if (opts.onChange) { try { opts.onChange(k); } catch (e) { if (log) log.warn('car: ' + e); } }
     };
+    // the Sport Display's most power and torque as it sent them, and the units its display is set to
+    let lastMax = null, units = { power: null, torque: null };
+    const sport = () => {
+        if (!lastMax) return;
+        const m = sportMax(lastMax, units), u = (units.power || 'kW?') + ', ' + (units.torque || 'Nm?');
+        if (m.kw && found.kw !== m.kw) note(['kw', m.kw], 'Sport Display: ' + m.kw + ' kW (sent ' + lastMax.displayMaximumValuePower + ', ' + u + ')');
+        if (m.nm && found.nm !== m.nm) note(['nm', m.nm], 'Sport Display: ' + m.nm + ' Nm (sent ' + lastMax.displayMaximumValueTorque + ', ' + u + ')');
+    };
     const mode = (v) => {
         const m = v && typeof v === 'object' ? v.actualValueModeDrivingExperience : undefined;
         if (phevMode(m)) note(['phev', true], 'its drive modes are a plug-in hybrid\'s: ' + m);
@@ -77,10 +99,17 @@ function create(opts) {
         handlers: () => [
             ['de.bmw.infotainment.drivingexcitement.FES', { statusSwitchDriveDynamicSport2: mode, statusFESVehicleDynamicSwitchHMI: mode,
                 statusVehicleDynamicEngineMaxValue: (v) => {
-                    const m = sportMax(v);
-                    if (m.kw && found.kw !== m.kw) note(['kw', m.kw], 'Sport Display: ' + m.kw + ' kW');
-                    if (m.nm && found.nm !== m.nm) note(['nm', m.nm], 'Sport Display: ' + m.nm + ' Nm');
+                    // (what it sent, kept: worked out again when the display's units come, or change)
+                    if (v && typeof v === 'object') lastMax = { displayMaximumValuePower: v.displayMaximumValuePower, displayMaximumValueTorque: v.displayMaximumValueTorque };
+                    sport();
                 } }],
+            ['de.bmw.infotainment.vehicle.Vehicle', { statusNewCurrentUnitsStatusExt: (v) => {
+                const u = sportUnits(v);
+                if (u.power === units.power && u.torque === units.torque) return;
+                units = u;
+                if (log) log.info('car: the Sport Display in ' + (u.power || '?') + ' and ' + (u.torque || '?'));
+                sport();
+            } }],
             ['de.bmw.infotainment.misc.MDrive', { controlDisplayMSystems: (v) => { if (mMode(v)) note(['m', true], 'its M engine modes'); } }],
             ['de.bmw.infotainment.vehicle.Vehicle2', { statusVehiclePartType: (v) => {
                 const t = Engine.typeOf(v && v.typeEngine);
@@ -93,4 +122,4 @@ function create(opts) {
     };
 }
 
-module.exports = { create, phevMode, mMode, kindOf, sportMax };
+module.exports = { create, phevMode, mMode, kindOf, sportMax, sportUnits };

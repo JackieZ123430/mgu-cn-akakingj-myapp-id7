@@ -278,6 +278,25 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
         assert.deepStrictEqual(Det.sportMax({ displayMaximumValuePower: 135, displayMaximumValueTorque: 30.6 }), { kw: 135, nm: 300 }, 'torque in kgm');
         assert.deepStrictEqual(Det.sportMax({ displayMaximumValuePower: 65535, displayMaximumValueTorque: 65535 }), { kw: null, nm: null }, 'none');
         assert.deepStrictEqual(Det.sportMax({ displayMaximumValuePower: 400, displayMaximumValueTorque: 300 }), { kw: null, nm: null }, 'not a car: neither');
+        // (1.15.6) in the units the car's Sport Display is set to: an X6 diesel in PS and kgm sent 265 and 63 (265 PS, 195 kW;
+        // read as 265 kW it was 355 hp); a car in lb-ft; the units' names or their numbers; DEFAULT as before
+        assert.deepStrictEqual(Det.sportUnits({ unitOfMeasurementPowerSportMode: 2, unitOfMeasurementTorqueSportMode: 3 }), { power: 'PS', torque: 'KGM' });
+        assert.deepStrictEqual(Det.sportUnits({ unitOfMeasurementPowerSportMode: 'KW', unitOfMeasurementTorqueSportMode: 'LB_MINUS_FT' }), { power: 'KW', torque: 'LBFT' });
+        assert.deepStrictEqual(Det.sportUnits({ unitOfMeasurementPowerSportMode: 0, unitOfMeasurementTorqueSportMode: 15 }), { power: null, torque: null });
+        assert.deepStrictEqual(Det.sportMax({ displayMaximumValuePower: 265, displayMaximumValueTorque: 63 }, { power: 'PS', torque: 'KGM' }), { kw: 195, nm: 618 }, 'an X6 diesel in PS and kgm');
+        assert.deepStrictEqual(Det.sportMax({ displayMaximumValuePower: 265, displayMaximumValueTorque: 63 }), { kw: 265, nm: 618 }, 'no units: as before');
+        assert.deepStrictEqual(Det.sportMax({ displayMaximumValuePower: 184, displayMaximumValueTorque: 221 }, { power: 'PS', torque: 'LBFT' }), { kw: 135, nm: 300 }, 'a 320i in PS and lb-ft');
+        {
+            // the units after the values (or changed): worked out again, the car's file too
+            const notes = [];
+            const c = Det.create({ log: { info: (m) => notes.push(m), warn() {} } });
+            const h = {};
+            c.handlers().forEach(([iface, hs]) => { h[iface] = hs; });
+            h['de.bmw.infotainment.drivingexcitement.FES'].statusVehicleDynamicEngineMaxValue({ displayMaximumValuePower: 265, displayMaximumValueTorque: 63 });
+            assert.deepStrictEqual(c.sport(), { kw: 265, nm: 618 }, 'till the units come');
+            h['de.bmw.infotainment.vehicle.Vehicle'].statusNewCurrentUnitsStatusExt({ unitOfMeasurementPowerSportMode: 'PS', unitOfMeasurementTorqueSportMode: 'KGM' });
+            assert.deepStrictEqual(c.sport(), { kw: 195, nm: 618 }, 'then in PS');
+        }
         // an M car by its M engine modes; a diesel by its engine type; a petrol car's modes (1 - 14) are no plug-in hybrid's
         const Detect = require(path.join(ROOT, 'apps', 'car_profile', 'detect.js'));
         assert.strictEqual(Detect.kindOf({ m: true, fuel: 'petrol' }), 'm');

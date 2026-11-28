@@ -2,14 +2,14 @@
   "id": "car_profile",
   "title": "Car profile",
   "description": "One place for the car's engine values and units: the redline, rev scale, cold rev limit, shift lights, warm-up and too-hot temperatures and the speed, distance, temperature, pressure, fuel use, torque and power units. M Vitals, Redline, Warm-Up, Virtual Dyno, Drag Timer, Brake Test, G-Force, eDrive and Transmission Config follow them; what is left to each app stays as each app has it",
-  "version": "1.15.5",
+  "version": "1.15.6",
   "vendor": "custom",
   "loggingId": "OAA9",
   "iconGlyph": "profile",
   "mguHmi": ["ID7"],
   "requires": { "idrive7-renderd": "2.1.18", "mgu-inputgate": "1.1.0" },
   "autostart": true,
-  "signals": {"de.bmw.infotainment.drivingexcitement.FES": {"_optional": "Engine on Auto: a plug-in hybrid by its drive modes; the Sport Display's most power and torque", "statusSwitchDriveDynamicSport2": "rs", "statusFESVehicleDynamicSwitchHMI": "rs", "statusVehicleDynamicEngineMaxValue": "rs"}, "de.bmw.infotainment.misc.MDrive": {"_optional": "Engine on Auto: an M car by its M engine modes", "controlDisplayMSystems": "s"}, "de.bmw.infotainment.vehicle.Vehicle2": {"_optional": "Engine on Auto: diesel or petrol", "statusVehiclePartType": "rs"}},
+  "signals": {"de.bmw.infotainment.drivingexcitement.FES": {"_optional": "Engine on Auto: a plug-in hybrid by its drive modes; the Sport Display's most power and torque", "statusSwitchDriveDynamicSport2": "rs", "statusFESVehicleDynamicSwitchHMI": "rs", "statusVehicleDynamicEngineMaxValue": "rs"}, "de.bmw.infotainment.misc.MDrive": {"_optional": "Engine on Auto: an M car by its M engine modes", "controlDisplayMSystems": "s"}, "de.bmw.infotainment.vehicle.Vehicle": {"_optional": "The Sport Display's units (kW or PS; Nm, lb-ft or kgm): its most power and torque come in them", "statusNewCurrentUnitsStatusExt": "rs"}, "de.bmw.infotainment.vehicle.Vehicle2": {"_optional": "Engine on Auto: diesel or petrol", "statusVehiclePartType": "rs"}},
   "screens": [
     {
       "name": "MAIN",
