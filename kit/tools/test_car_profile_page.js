@@ -219,7 +219,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
         assert.strictEqual(prof(), 'phev', 'and stays one');
         assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dd, 'car.json'), 'utf8')).phev, true, 'kept for the next start');
         await app.start(c2);
-        assert.strictEqual(s.display('engine'), 'Auto (from the car)  \u00b7  Plug-in hybrid (petrol)', 'its row says what was found');
+        assert.strictEqual(s.display('engine'), 'Auto  \u00b7  Plug-in hybrid (petrol)', 'its row says what was found');
         // the gauges on Auto, as the G20's own cluster: a plug-in hybrid's petrol engine (a 330i's) 7000, red from 6000
         // (hatched), solid from 6500 - the shift warning - the yellow each app's, 260
         const all = () => JSON.parse(fs.readFileSync(process.env.MGU_CAR_PROFILE, 'utf8')).values;
@@ -229,7 +229,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
         assert.deepStrictEqual(lights(), [undefined, 6000, 6500]);
         assert.ok(/^Auto  \u00b7  6500 rpm/.test(s.display('shiftAt')), s.display('shiftAt'));
         assert.ok(/^Auto \(an M car's 6,500, others each app's\)$/.test(s.display('lightStart')), s.display('lightStart'));
-        assert.strictEqual(s.display('speedMax'), 'Auto (from the car)  \u00b7  260 km/h (160 mph)');
+        assert.strictEqual(s.display('speedMax'), 'Auto  \u00b7  260 km/h (160 mph)');
         assert.ok(/^Auto  \u00b7  7000 rpm/.test(s.display('rpmScale')), s.display('rpmScale'));
         s.set('engine', 'diesel');
         assert.strictEqual(prof(), 'diesel', 'a type chosen: that one');
@@ -238,7 +238,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
         s.set('engine', 'm');
         assert.deepStrictEqual([all().rpmScale, all().redline, all().speedMax], [8000, 8000, '330'], 'an M3\'s: 8000, 330');
         assert.deepStrictEqual(lights(), [6500, 7200, 7200], 'yellow from 6500, red from 7200, the shift warning there');
-        assert.ok(/^Auto .*  \u00b7  6500 rpm/.test(s.display('lightStart')), s.display('lightStart'));
+        assert.ok(/^Auto  \u00b7  6500 rpm/.test(s.display('lightStart')), s.display('lightStart'));
         s.set('lightStart', 4500); s.set('shiftAt', 7000);
         assert.deepStrictEqual(lights(), [4500, 7200, 7000], 'figures set by hand');
         s.set('lightStart', 0); s.set('shiftAt', 0);
@@ -252,10 +252,23 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
         assert.strictEqual(all().powerMax, undefined, 'not sent yet: each app\'s own');
         watched['de.bmw.infotainment.drivingexcitement.FES'].statusVehicleDynamicEngineMaxValue({ displayMaximumValuePower: 215, displayMaximumValueTorque: 420 });
         assert.deepStrictEqual([all().powerMax, all().torqueMax], [215, 420]);
-        assert.strictEqual(s.display('powerMax'), 'Auto (the car\'s Sport Display)  \u00b7  288 hp', 'in hp (the owner\'s), 215 kW');
-        assert.strictEqual(s.display('torqueMax'), 'Auto (the car\'s Sport Display)  \u00b7  42.8 kgm', 'in kgm, 420 Nm');
+        assert.strictEqual(s.display('powerMax'), 'Auto  \u00b7  288 hp', 'in hp (the owner\'s), 215 kW');
+        assert.strictEqual(s.display('torqueMax'), 'Auto  \u00b7  42.8 kgm', 'in kgm, 420 Nm');
+        // (1.15.4) on the page: no row's name and value run into each other, these longest values among them
+        await tab(1); await frame();
+        let seenRows = 0;
+        for (const q of targets()) {
+            const val = last.texts.find((x) => x.o && x.o.align === 'right' && x.y > q.y && x.y < q.y + 30 && Math.abs(x.x - (q.x + q.w - 12)) < 1);
+            const name = last.texts.find((x) => !(x.o && x.o.align) && Math.abs(x.x - (q.x + 12)) < 1 && x.y > q.y && x.y < q.y + 30);
+            if (!val || !name) continue;
+            seenRows++;
+            const nameEnd = name.x + last.textWidth(name.str, name.size, name.o), valStart = val.x - last.textWidth(val.str, val.size, val.o);
+            assert(nameEnd + 8 <= valStart, q.key + ': its name ends at ' + nameEnd.toFixed(1) + ', its value starts at ' + valStart.toFixed(1));
+        }
+        assert(seenRows >= 15, seenRows + ' rows looked at');
+        last.texts.length = 0;
         s.set('powerUnit', 'kw'); s.set('torqueUnit', 'nm');
-        assert.deepStrictEqual([s.display('powerMax'), s.display('torqueMax')], ['Auto (the car\'s Sport Display)  \u00b7  215 kW', 'Auto (the car\'s Sport Display)  \u00b7  420 Nm'], 'or the units set here');
+        assert.deepStrictEqual([s.display('powerMax'), s.display('torqueMax')], ['Auto  \u00b7  215 kW', 'Auto  \u00b7  420 Nm'], 'or the units set here');
         s.set('powerUnit', 'app'); s.set('torqueUnit', 'app');
         assert.strictEqual(all().powerMax, 215, 'still kW for the apps');
         s.set('powerMax', 300);

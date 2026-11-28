@@ -26,6 +26,7 @@ const { withAlpha } = require('./kit/canvas');
 const P = require('./profile');
 const { listSheet } = require('./kit/sheet');
 const Detect = require('./detect');
+const { t: translate } = require('./kit/i18n');
 
 const W = 1600, H = 520;
 
@@ -94,26 +95,30 @@ mgu.run({
         // Engine on Auto: the kind of car found, by it ("Auto (from the car)  ·  Plug-in hybrid (petrol)")
         const display = settings.display.bind(settings);
         // (and the gauges on Auto: what they are for that kind of car, "Auto  ·  7000 rpm")
+        // (1.15.4: with a figure after it, an Auto's own words in brackets left to its values' list - "Auto  ·  260 km/h
+        // (160 mph)", not "Auto (from the car)  ·  ...": in Korean the two ran into the row's name)
+        const plain = (d) => String(d).replace(/\s*\([^)]*\)\s*$/, '');
         settings.display = (key) => {
-            const d = display(key), found = state.car ? state.car.kind() : null;
+            const d0 = display(key), found = state.car ? state.car.kind() : null;
+            const with_ = (fig) => plain(d0) + '  \u00b7  ' + fig;
             const opt = (k, v) => (((settings.item && settings.item(k)) || {}).options || []).find((x) => x[0] === v);
             if (key === 'engine') {
                 const o = settings.get('engine') === 'auto' && found ? opt('engine', found) : null;
-                return o ? d + '  \u00b7  ' + o[1] : d;
+                return o ? with_(o[1]) : d0;
             }
             // (the power and torque gauges on Auto: the Sport Display's most, once the car has sent it)
             if ((key === 'powerMax' || key === 'torqueMax') && settings.get(key) === 0) {
                 const sp = state.car ? state.car.sport() : {}, n = key === 'powerMax' ? sp.kw : sp.nm, it = settings.item && settings.item(key);
-                return n && it && settings.numberText ? d + '  \u00b7  ' + settings.numberText(Object.assign({}, it, { labels: null }), n) : d;
+                return n && it && settings.numberText ? with_(settings.numberText(Object.assign({}, it, { labels: null }), n)) : d0;
             }
             const g = P.gaugesOf(P.kindOf(settings, found)), v = settings.get(key);
             const auto0 = ['rpmScale', 'redline', 'lightRed', 'shiftAt', 'lightStart'].indexOf(key) >= 0 && v === 0;
-            if (!g || !auto0 && !(key === 'speedMax' && v === 'auto')) return d;
+            if (!g || !auto0 && !(key === 'speedMax' && v === 'auto')) return d0;
             const s = settings.item && settings.item(key);
             // (the yellow on Auto has a figure for an M car only: the others' rows say Auto as it is)
-            if (key !== 'speedMax' && !g[key]) return d;
+            if (key !== 'speedMax' && !g[key]) return d0;
             const shown = key === 'speedMax' ? (opt('speedMax', g.speedMax) || [])[1] : s && settings.numberText ? settings.numberText(s, g[key]) : String(g[key]);
-            return shown ? d + '  \u00b7  ' + shown : d;
+            return shown ? with_(shown) : d0;
         };
         const items = (ctx.spec.settings || []).filter((s) => P.KEYS.indexOf(s.key) >= 0);
         // (a value kept in one unit and shown in another's, "unitBy": with that unit on Each app, in every unit the
@@ -163,11 +168,25 @@ mgu.run({
             const v = settings.get(s.key), on = P.isSet(v);
             // the whole row: the controller's place (in order down the columns) and a tap
             cv.target(x - 12, y - 2, w + 24, Math.min(50, pitch - 4), () => edit(s), 'row_' + s.key, 8);
-            // (the name smaller where it would reach the value: the value always whole)
-            const val = settings.display(s.key), vw = cv.textWidth(val, 23, { font: 'bold' }), room = w - vw - 16;
-            const ls = cv.textWidth(s.label, 21) <= room ? 21 : Math.max(15, Math.floor(21 * room / Math.max(1, cv.textWidth(s.label, 21))));
+            // (the name smaller where it would reach the value, 15 at the least; 1.15.4: the value smaller too where even
+            // then the two would meet - down to 16, cut with ".." past that - so they never run into each other, as
+            // "자동 (차량 스포츠 디스플레이)  ·  355 hp" over "출력 게이지 최고값" did)
+            const VB = { font: 'bold' };
+            let val = settings.display(s.key), vs = 23;
+            const most = w - 16 - Math.min(cv.textWidth(s.label, 15), w * 0.45);
+            while (vs > 16 && cv.textWidth(val, vs, VB) > most) vs--;
+            if (cv.textWidth(val, vs, VB) > most) {
+                const full = translate(val);
+                let n = full.length;
+                while (n > 1 && cv.textWidth(full.slice(0, n) + '..', vs, Object.assign({ literal: true }, VB)) > most) n--;
+                val = { s: full.slice(0, n).replace(/\s+$/, '') + '..', literal: true };
+            }
+            const vo = Object.assign({ align: 'right', literal: !!val.literal }, VB), vt = val.literal ? val.s : val;
+            const vw = cv.textWidth(vt, vs, vo), room = w - vw - 16;
+            const lw = cv.textWidth(s.label, 21);
+            const ls = lw <= room ? 21 : Math.max(15, Math.floor(21 * room / Math.max(1, lw)));
             cv.text(s.label, x, y + 20, ls, t.text);
-            cv.text(val, x + w, y + 20, 23, on ? (t.sel || t.accent) : t.dim, { align: 'right', font: 'bold' });
+            cv.text(vt, x + w, y + 20, vs, on ? (t.sel || t.accent) : t.dim, vo);
             const who = (P.FOLLOW[s.key] || []).join(', ');
             // (the apps that follow it: smaller where the list would run past the panel, 11 at least; what the value
             // does: its "help", in its values' list)
