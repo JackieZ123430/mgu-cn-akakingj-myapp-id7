@@ -27,7 +27,9 @@ const { t: translate, getLanguage } = require('./kit/i18n');
 // Korean: the figures put together from numbers in its own order (the catalog can't hold "943 MB of 7.84 GB")
 const KO = () => getLanguage() === 'ko';
 const ageText = (s) => (KO() ? fmtAge(s).replace(/(\d+) d/, '$1일').replace(/(\d+) h/, '$1시간').replace(/(\d+) min/, '$1분').replace(/(\d+) s$/, '$1초') : fmtAge(s));
-const ofText = (part, whole) => (KO() ? whole + ' 중 ' + part : part + ' of ' + whole);
+// (1.1.2: Korean "943 MB / 7.84 GB" - no Hangul in it, so it is set in the Latin face and fits its tile; "7.84 GB 중 943 MB" went
+// to the Korean face, wider, and was cut)
+const ofText = (part, whole) => (KO() ? part + ' / ' + whole : part + ' of ' + whole);
 const minAgo = (v) => (KO() ? Math.round(-v / 60) + '분' : Math.round(-v / 60) + ' min');
 const { Sampler, group, sortRows, SORT_FIRST, breakdown, fmtBytes, fmtAge } = require('./procs');
 const { SampleSampler } = require('./sample');
@@ -225,7 +227,12 @@ mgu.run({
             // the note: in what the number leaves free (a list: as many of its names as fit whole)
             const opts = { align: 'right', literal: Array.isArray(sub) };
             if (opts.literal) sub = fitList(cv, sub, w - used - 36, 22, opts);
-            if (sub) cv.text(fitText(cv, sub, w - used - 36, 22, opts), x + w - 18, 142, 22, t.dim, opts);
+            if (!sub) return;
+            // (1.1.2) a note a little too long is set smaller, down to 17 px, before it is cut: "7.84 GB 중 943 MB" whole
+            const room = w - used - 36;
+            let size2 = 22;
+            while (size2 > 17 && cv.textWidth(sub, size2, opts) > room) size2--;
+            cv.text(fitText(cv, sub, room, size2, opts), x + w - 18, 142, size2, t.dim, opts);
         }
 
         /** A coloured dot and its text (legends): returns the width taken. */

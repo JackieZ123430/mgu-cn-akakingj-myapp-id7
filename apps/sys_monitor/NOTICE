@@ -12,6 +12,17 @@ Changes in akakingj/myapp-id7 (1.1.0):
   and the renderer / controller gate it needs (requires).
 - main.js: the processor's clock tile is labelled "Clock speed" (the catalogs' "Clock" is a
   clock's time).
-- Korean text in kit/runtime/locales/ko.tsv; the icon (kit/icons/sys_monitor.svg).
+- Korean text in kit/runtime/locales/ko.tsv; an icon of this repository's own (icon.png).
+
+Changes in 1.1.1:
+- icon.png: a flat icon of white lines and a red-over-grey bar, as this repository's other tiles
+  (the 1.1.0 icon and its source, kit/icons/sys_monitor.svg, removed).
+- main.js: in Korean, the figures put together in Korean word order ("7.84 GB 중 943 MB",
+  "2분", "켜진 지 3분", "5분 동안 실행 중"); English unchanged.
+
+Changes in 1.1.2:
+- main.js: in Korean, a part of a whole as "943 MB / 7.84 GB" (no Hangul: set in the Latin face, it
+  fits the memory tile, where "7.84 GB 중 943 MB" was cut); a tile's note a little too long for its
+  room is set smaller (down to 17 px) before it is cut.
 
 Built on cauliflowermossgrape/idrive7-apps (MIT): the runtime and renderer.
