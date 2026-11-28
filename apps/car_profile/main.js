@@ -130,8 +130,51 @@ mgu.run({
             torqueMax: { app: ['kgm', 0.101972, 1], kgm: ['kgm', 0.101972, 1], nm: ['Nm', 1, 0], lbft: ['lb-ft', 0.737562, 0] } };
         const shownIn = (s, v) => {
             const u = SHOWN[s.key][settings.get(s.unitBy)] || SHOWN[s.key].app;
-            return (v * u[1]).toFixed(u[2]) + ' ' + u[0];
+            // (a whole figure without its ".0": the lists' 40 kgm, not 40.0)
+            return (v * u[1]).toFixed(u[2]).replace(/\.0$/, '') + ' ' + u[0];
         };
+        /*
+         * 1.15.7: the gauges' values in the units set here (the owner: "the PS and hp - and torque, psi - as the unit
+         * rows say"). Power and torque set by hand in round figures of the unit shown, the next one up from the
+         * car's: power every 50 (hp, PS or kW: a 184 hp car's 200 hp), torque every 10 kgm (100 Nm, 50 lb-ft: a 30.6
+         * kgm car's 40). Kept in kW and Nm as before, so a figure set in one unit reads as it is in another. The
+         * boost gauge's and the speedometer's ends in the pressure and speed units set here (both while each app's).
+         */
+        const STEPS = {
+            powerMax: { hp: [100, 700, 50], ps: [100, 700, 50], kw: [50, 500, 50] },
+            torqueMax: { kgm: [20, 100, 10], nm: [200, 1000, 100], lbft: [150, 750, 50] },
+        };
+        // (the car's own boost gauges: 15, 20 and 30 psi end at 2.0 bar / 200 kPa in bar and kPa, 45 psi at 3.0 / 300 - so in
+        // those two only the 2.0 and the 3.0 are offered)
+        const BOOST = { 15: ['15 psi', '2.0 bar', '200 kPa'], 20: ['20 psi', '2.0 bar', '200 kPa'], 30: ['30 psi', '2.0 bar', '200 kPa'], 45: ['45 psi', '3.0 bar', '300 kPa'] };
+        const own = (k) => settings.item && settings.item(k);
+        const boostLabels0 = own('boostMax') && Object.assign({}, own('boostMax').labels), boostSteps0 = own('boostMax') && own('boostMax').steps.slice();
+        const speedOptions0 = own('speedMax') && own('speedMax').options.map((o) => o.slice());
+        function unitsShown() {
+            ['powerMax', 'torqueMax'].forEach((k) => {
+                const s = own(k);
+                if (!s) return;
+                const unit = settings.get(s.unitBy), uk = STEPS[k][unit] ? unit : k === 'powerMax' ? 'hp' : 'kgm', st = STEPS[k][uk];
+                const per = SHOWN[k][uk][1], list = [0];
+                for (let f = st[0]; f <= st[1] + 1e-9; f += st[2]) list.push(Math.round(f / per * 10000) / 10000);
+                s.steps = list;
+            });
+            const b = own('boostMax'), pu = settings.get('pressUnit');
+            if (b && boostLabels0) {
+                const i = { psi: 0, bar: 1, kpa: 2 }[pu];
+                b.labels = Object.assign({}, boostLabels0);
+                if (i !== undefined) Object.keys(BOOST).forEach((v) => { b.labels[v] = BOOST[v][i]; });
+                b.steps = i === 1 || i === 2 ? [0, 30, 45] : boostSteps0.slice();
+            }
+            const sp = own('speedMax'), su = settings.get('speedUnit');
+            if (sp && speedOptions0) {
+                sp.options = speedOptions0.map((o) => {
+                    const m = /^(\d+) km\/h \((\d+) mph\)$/.exec(o[1]);
+                    return m && su === 'kmh' ? [o[0], m[1] + ' km/h'] : m && su === 'mph' ? [o[0], m[2] + ' mph'] : o;
+                });
+            }
+        }
+        unitsShown();
         if (numberText) {
             settings.numberText = (s, v) => (SHOWN[s.key] && typeof v === 'number' && !(s.labels && s.labels[String(v)] !== undefined) ? shownIn(s, v)
                 : s.unitBy && s.units && typeof v === 'number' && !(s.labels && s.labels[String(v)] !== undefined)
@@ -240,7 +283,7 @@ mgu.run({
         }
 
         if (ctx.onTab) ctx.onTab((i) => { page = i === 1 ? 1 : 0; return render(); });
-        settings.onChange(() => render());
+        settings.onChange(() => { unitsShown(); return render(); });
         ctx.loop('MAIN', 2, render);
         render().then(() => ctx.log.info('first frame done')).catch((e) => ctx.log.warn('first render: ' + e));
     },

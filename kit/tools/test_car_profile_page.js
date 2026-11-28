@@ -91,6 +91,37 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
         }
         assert.strictEqual(seen, SPEC.settings.filter((s) => (P.FOLLOW[s.key] || []).length).length, 'every one looked at');
     });
+    await check('the gauges\' values in the units set here: power every 50, torque every 10 kgm, boost and speed in their units (1.15.7)', async () => {
+        const was = ['powerUnit', 'torqueUnit', 'pressUnit', 'speedUnit', 'powerMax', 'torqueMax', 'boostMax', 'speedMax'].map((k) => [k, settings.get(k)]);
+        const list = (k) => settings.item(k).steps.map((v) => settings.numberText(settings.item(k), v));
+        settings.set('powerUnit', 'app'); settings.set('torqueUnit', 'app');
+        assert.deepStrictEqual(list('powerMax').slice(0, 4), ['Auto (the car\'s Sport Display)', '100 hp', '150 hp', '200 hp']);
+        assert.strictEqual(list('powerMax').pop(), '700 hp');
+        assert.deepStrictEqual(list('torqueMax').slice(1, 4), ['20 kgm', '30 kgm', '40 kgm']);
+        settings.set('powerUnit', 'ps'); settings.set('torqueUnit', 'nm');
+        assert.deepStrictEqual(list('powerMax').slice(1, 3), ['100 PS', '150 PS']);
+        assert.deepStrictEqual(list('torqueMax').slice(1, 3), ['200 Nm', '300 Nm']);
+        settings.set('powerUnit', 'kw'); settings.set('torqueUnit', 'lbft');
+        assert.deepStrictEqual(list('powerMax').slice(1, 3), ['50 kW', '100 kW']);
+        assert.deepStrictEqual(list('torqueMax').slice(1, 3), ['150 lb-ft', '200 lb-ft']);
+        // kept in kW: 200 hp set, read in PS
+        settings.set('powerUnit', 'hp'); settings.set('powerMax', settings.item('powerMax').steps[3]);
+        assert.strictEqual(settings.display('powerMax'), '200 hp');
+        settings.set('powerUnit', 'ps');
+        assert.strictEqual(settings.display('powerMax'), '203 PS');
+        // boost: in bar and kPa the car's gauges end at 2.0 or 3.0
+        settings.set('pressUnit', 'bar');
+        assert.deepStrictEqual(list('boostMax'), ['Auto (the car\'s Sport Display)', '2.0 bar', '3.0 bar']);
+        settings.set('pressUnit', 'psi');
+        assert.deepStrictEqual(list('boostMax').slice(1), ['15 psi', '20 psi', '30 psi', '45 psi']);
+        settings.set('speedUnit', 'mph');
+        assert.deepStrictEqual(settings.item('speedMax').options.slice(2).map((o) => o[1]), ['160 mph', '200 mph']);
+        settings.set('speedUnit', 'kmh');
+        assert.deepStrictEqual(settings.item('speedMax').options.slice(2).map((o) => o[1]), ['260 km/h', '330 km/h']);
+        settings.set('speedUnit', 'app');
+        assert.deepStrictEqual(settings.item('speedMax').options.slice(2).map((o) => o[1]), ['260 km/h (160 mph)', '330 km/h (200 mph)']);
+        was.forEach(([k, v]) => settings.set(k, v));
+    });
     await check('Electric range when full: in km, in miles with mph, in both while the speed unit is each app\'s', async () => {
         const was = [settings.get('speedUnit'), settings.get('eFullKm')];
         settings.set('eFullKm', 50);
