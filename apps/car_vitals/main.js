@@ -828,8 +828,8 @@ mgu.run({
             const gr = gearText(d), gy = tall ? p.y + p.h - 30 : y + 162;
             if (gr) {
                 const nw = gr.num ? cv.text(gr.num, x + w - 24, gy, gz, t.text, { align: 'right', font: 'gear' }) : 0;
-                // (B is not in the gear face: the bold one's)
-                cv.text(gr.letter, x + w - 28 - nw, gy, gz, gr.letter === 'M' ? t.crit : gr.letter === 'S' ? t.accent : gr.letter === 'B' ? t.text : t.dim, { align: 'right', font: gr.letter === 'B' ? 'bold' : 'gear' });
+                // (B in the gear face as D and S, 2.31.8: kit/tools/add_gear_b.py)
+                cv.text(gr.letter, x + w - 28 - nw, gy, gz, gr.letter === 'M' ? t.crit : gr.letter === 'S' ? t.accent : t.dim, { align: 'right', font: 'gear' });
                 if (gr.est) cv.text('EST.', x + w - 24, y + 36, 22, t.dim, { align: 'right', font: 'bold', spacing: 1 });
             }
         }

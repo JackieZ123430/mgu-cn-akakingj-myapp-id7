@@ -22,7 +22,7 @@ FONTDIR = os.environ.get('FONTDIR', '/usr/share/fonts/truetype/ubuntu')
 
 TEXT = ''.join(chr(c) for c in range(32, 127)) + '°μ│·–—…×±²³€↑↓→←✓✕'
 DIGITS = '0123456789.,:-+%°/ ' + 'kmhKMHrpmbarpsiVNCFgsxµRPDSWLOT'
-GEAR = '0123456789NRPDSM-'
+GEAR = '0123456789NRPDSMB-'   # (B: an electric car's; without the font, kit/tools/add_gear_b.py makes it from the D and the P)
 
 FAMILIES = {
     # family: (file, variation(wdth,wght) or None, [(size, charset)])
