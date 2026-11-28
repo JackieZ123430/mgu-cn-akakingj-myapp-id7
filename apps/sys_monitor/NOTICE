@@ -1,0 +1,17 @@
+System Monitor (sys_monitor)
+
+From hexlay/idrive7-system-monitor (https://github.com/hexlay/idrive7-system-monitor),
+commit 145ca1f (System Monitor 1.0.9), brought into akakingj/myapp-id7 with its author's agreement.
+
+Licence: GPL-3.0-or-later (this folder's LICENSE). The rest of akakingj/myapp-id7 keeps its own
+MIT licence; this app's code (main.js, procs.js, sample.js) and its tests
+(kit/tools/test_sys_monitor.js, kit/tools/test_sys_monitor_layout.js) stay under the GPL.
+
+Changes in akakingj/myapp-id7 (1.1.0):
+- app.json: this repository's settings (Skin, Screen layout, Renderer, the Car profile's theme)
+  and the renderer / controller gate it needs (requires).
+- main.js: the processor's clock tile is labelled "Clock speed" (the catalogs' "Clock" is a
+  clock's time).
+- Korean text in kit/runtime/locales/ko.tsv; the icon (kit/icons/sys_monitor.svg).
+
+Built on cauliflowermossgrape/idrive7-apps (MIT): the runtime and renderer.
