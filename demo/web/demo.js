@@ -5,6 +5,7 @@
 import { makeCockpit } from './cockpit.js';
 import { makeLights } from './lights.js';
 import { makeHud } from './hud.js';
+import { makeAdas } from './adas.js';
 const W = 1920, H = 720;
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs, ...kids) => {
@@ -230,7 +231,7 @@ stage.addEventListener('wheel', (e) => {
 const TILT = { ArrowUp: 'N', ArrowRight: 'E', ArrowDown: 'S', ArrowLeft: 'W' };
 /** the controller, whoever uses it (the mouse wheel, the keys, the drawn one): the app picker has it while it shows
  * (the app is not on screen; BACK and HOME leave it there), the app otherwise; the drawn controller shows each move */
-let Cockpit = null, Lights = null, Hud = null;
+let Cockpit = null, Lights = null, Hud = null, Adas = null;
 const Ctl = {
   turn(n) { if (Cockpit) Cockpit.turn(n); if (S.closed) pickMove(n); else send({ t: 'ccu', turn: n }); },
   press(on) { if (Cockpit) Cockpit.press(on); if (S.closed) { if (on) pickOpen(P.focus); } else send({ t: 'ccu', press: on }); },
@@ -437,6 +438,7 @@ Car.update = (m) => {
   Object.keys(m.v).forEach((k) => { if (!Car.els[k] || document.activeElement !== Car.els[k].r) Car.v[k] = m.v[k]; });
   Car.phase = m.phase; Car.kind = m.kind || 'petrol'; Car.kindFrom = m.kindFrom;
   syncCar();
+  if (Adas) Adas.update(Car.extra, m.adas);
 };
 function syncCar() {
   segSync($('#vehmode'), Car.mode);
@@ -1045,6 +1047,7 @@ setInterval(clock, 10000); clock();
 Cockpit = makeCockpit({ $, el, ctl: Ctl, manualSet, send, car: Car });
 Lights = makeLights({ $, el, send, car: Car });
 Hud = makeHud({ $ });
+Adas = makeAdas({ $, el, send, seg, segSync });
 buildCar();
 layout();
 connect();

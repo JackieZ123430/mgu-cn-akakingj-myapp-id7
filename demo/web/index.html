@@ -181,6 +181,22 @@
   </section>
 
   <section>
+    <h2>ADAS · 전방 카메라 <span class="sub">차 · 오토바이 · 사람이 어디 있는지</span></h2>
+    <div class="dim" style="font-size:11px">차의 전방 카메라 신호로 보냅니다. 계기판 AK Cluster Layouts의 ADAS 테마가 어떻게 인식하는지 봅니다.</div>
+    <div class="seg2" id="adasModeSeg"></div>
+    <canvas id="adasMap" width="300" height="380" title="위에서 본 도로: 가운데가 내 차선, 아래가 내 차. 직접 배치에서는 눌러 고르고 끌어 옮깁니다"></canvas>
+    <div id="adasPick">
+      <div class="seg2" id="adasAdd"></div>
+      <div class="lbl"><span id="adasSel" class="dim" style="font-size:11px"></span></div>
+      <div class="seg2" id="adasMoveSeg"></div>
+      <div class="row"><button id="adasDel">지우기</button><button id="adasClear">모두 지우기</button><button id="adasReset" title="처음 놓인 다섯 개로">처음대로</button></div>
+    </div>
+    <div class="lbl">신호등 (앞)</div><div class="seg2" id="adasLightSeg"></div>
+    <div class="lbl">조향 보조 <span class="dim" style="font-size:11px">켜면 크루즈도 켜짐 (반자율 주행)</span></div><div class="seg2" id="adasStwSeg"></div>
+    <div class="row"><button id="adasView" title="AK Cluster Layouts: 레이아웃 ADAS, 설정 > ADAS 카메라 켬, 계기판에 표시">계기판을 ADAS 테마로</button></div>
+  </section>
+
+  <section>
     <h2>앱 <span id="status" class="pill">대기</span></h2>
     <div class="row"><span id="appname" class="dim">앱을 고르세요</span><span id="version" class="dim"></span></div>
     <div class="row">

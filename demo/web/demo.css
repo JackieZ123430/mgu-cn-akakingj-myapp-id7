@@ -329,3 +329,7 @@ body.real .chamber { background: linear-gradient(90deg, #050607, #0c0d10 50%, #0
 .cell.off { display: none !important; }
 body.real .cell.off { display: flex !important; visibility: hidden; }
 body.real #cCockpit.off { display: contents !important; }
+
+/* 1.16.0: ADAS - the road from above */
+#adasMap { display: block; width: 100%; max-width: 300px; height: auto; aspect-ratio: 300 / 380; margin: 6px auto; border: 1px solid var(--line); border-radius: 6px; background: #0e1116; touch-action: none; cursor: grab; }
+#adasAdd button { padding: 3px 7px; }

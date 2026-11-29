@@ -89,7 +89,84 @@ process.on('message', (m) => {
         }
     } catch (e) { /* an app without it */ }
     try { if (Date.now() - slowAt >= 1000) { slowAt = Date.now(); slowSignals(feed, VEH); } } catch (e) { /* an app without them */ }
+    try { adasSignals(feed, VEH.adas); } catch (e) { /* an app without them */ }
 });
+/* ---------------- (1.16.0) the front camera: the road users, the light ahead, the car ahead (demo/adas.js's world) ----------------
+   As AK Cluster Layouts' adas_feed.js reads them (the owner's drives of Nov 29 2026): ObjectRecognition's
+   objectRecognitionInfo[] and ObjectPosition's objectPositionInfo[] in the same order (paired by place), positionX m
+   ahead, positionY m to the LEFT; the light's colour 0 red, 2 green, 3 yellow (ID 63 colour 15: none); the car ahead
+   by its object ID (255: none). Each veh message: about 20 a second, as the car's 18. */
+const OBJ_IF = 'de.bmw.environmentalmodel.ObjectRecognitionFrontCamera2', TL_IF = 'de.bmw.environmentalmodel.TrafficLightRecognitionFrontCameraLegacy', GAP_IF = 'de.bmw.dass.GapVehicleAhead';
+const CLASS = { pedestrian: 'PEDESTRIAN', cyclist: 'CYCLIST', bike: 'BIKE_MOTORBIKE_MOPED', sedan: 'CAR_WITH_OR_WITHOUT_TRAILER', truck: 'TRUCK_BUS_VAN' };
+const MOVE = { same: 'MOVING_OBJECT_MOVEMENT_DIRECTION_SAME_AS_EGOVEHICLE', oncoming: 'MOVING_OBJECT_MOVEMENT_DIRECTION_ONCOMMING',
+    stopped: 'STOPPED_OBJECT_MOVEMENT_DIRECTION_WAS_SAME_AS_EGOVEHICLE', parked: 'STATIONARY_OR_PARKING_OBJECT_UNKNOWN' };
+const TUBE = { ego: 'OBJECT_IN_EGO_LANE', left: 'OBJECT_IN_NEXT_LANE_LEFT', right: 'OBJECT_IN_NEXT_LANE_RIGHT', left2: 'OBJECT_IN_NEXT_BUT_ONE_LANE_LEFT', right2: 'OBJECT_IN_NEXT_BUT_ONE_LANE_RIGHT' };
+const CUT = { in_left: 'CUTTING_IN_FROM_LEFT', in_right: 'CUTTING_IN_FROM_RIGHT', out_left: 'CUTTING_OUT_TO_THE_LEFT', out_right: 'CUTTING_OUT_TO_THE_RIGHT' };
+const COLOUR = { red: 0, green: 2, yellow: 3 };
+let adasWas = false;
+function adasSignals(feed, w) {
+    const on = !!(w && Array.isArray(w.objs) && (w.objs.length || w.light !== 'none'));
+    if (!on && !adasWas) return;
+    adasWas = on;
+    // (the camera sees ahead: from our car's front, 240 m at most)
+    const seen = on ? w.objs.filter((o) => o.z > 0 && o.z < 240) : [];
+    fire(OBJ_IF, 'ObjectRecognition', { numberOfObjects: seen.length, objectRecognitionInfo: seen.map((o) => ({ objectID: o.id, classificationType: CLASS[o.type] || 'UNKNOWN',
+        statusMovement: MOVE[o.move] || MOVE.same, drivingTubeMapping: TUBE[o.tube] || 'OBJECT_NOT_IN_A_LANE', modeLateral: CUT[o.cut] || 'NO_LATERAL_MOVEMENT' })) });
+    fire(OBJ_IF, 'ObjectPosition', { objectPositionInfo: seen.map((o) => ({ positionX: Math.round(o.z * 100) / 100, positionY: Math.round(-o.lat * 100) / 100, objectPositionInfoInvalidFlags: 254 })) });
+    const c = on ? COLOUR[w.light] : undefined;
+    fire(TL_IF, 'RecognitionTrafficLightCamera', c === undefined ? { trafficLightID: 63, trafficLightColor: 15, trafficLightArrow: 0, trafficLightStatus: 0 }
+        : { trafficLightID: 4, trafficLightColor: c, trafficLightArrow: 0, trafficLightStatus: 0, trafficLightPositionX: 60, trafficLightPositionY: 150, trafficLightPositionZ: 45, qualityRecognitionTrafficLight: 6 });
+    feed(GAP_IF, 'DataFrontVehicle', { frontVehicleObjectID: on && w.lead ? w.lead : 255 });
+}
+
+/* ---------------- (1.16.0) the events the apps subscribe to (ctx.signals.on): the stub has fields only ----------------
+   kit/tools/hu-stub.js's signals stub hands an app no proxy and no events; for the front camera's and the speed limit
+   sign's services an app gets a stand-in proxy here, and fire() calls the handlers of its events (and the stub's field
+   handlers of the same name: an app that takes the event as a field). Only the modules wrapped below see it. */
+const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, 'de.bmw.dass.TrafficSignRecognition'];
+const BUS = {};
+const wrappedSignals = new WeakMap();
+function fire(iface, ev, value, feedFn) {
+    ((BUS[iface] || {})[ev] || []).slice().forEach((h) => { try { h.fn(value); } catch (e) { /* the app's */ } });
+    const f = feedFn || huFeed();
+    if (f) { try { f(iface, ev, value); } catch (e) { /* none */ } }
+}
+function eventSignals(sig) {
+    if (!sig || typeof sig !== 'object' || typeof sig.watch !== 'function') return sig;
+    if (wrappedSignals.has(sig)) return wrappedSignals.get(sig);
+    const w = Object.assign(Object.create(sig), {
+        watch(iface, inst, handlers, log) {
+            return Promise.resolve(sig.watch(iface, inst, handlers, log)).then((res) => {
+                if (EVENT_IFACES.indexOf(iface) < 0 || !res || res.proxy) return res;
+                const proxy = { __demoIface: iface };
+                const down = res.shutdown;
+                return Object.assign(res, { proxy, available: true, error: null, shutdown() {
+                    Object.keys(BUS[iface] || {}).forEach((ev) => { BUS[iface][ev] = BUS[iface][ev].filter((h) => h.proxy !== proxy); });
+                    return typeof down === 'function' ? down.call(res) : Promise.resolve();
+                } });
+            });
+        },
+        on(proxy, ev, fn, log) {
+            if (proxy && proxy.__demoIface) {
+                const b = BUS[proxy.__demoIface] = BUS[proxy.__demoIface] || {};
+                (b[ev] = b[ev] || []).push({ proxy, fn });
+                return Promise.resolve();
+            }
+            return sig.on(proxy, ev, fn, log);
+        },
+    });
+    wrappedSignals.set(sig, w);
+    return w;
+}
+/** an app's ctx with the signals above (the rest of it as it is, read through) */
+const ctxOf = (ctx) => (ctx && typeof ctx === 'object' && ctx.signals ? new Proxy(ctx, { get: (t, k) => (k === 'signals' ? eventSignals(t.signals) : t[k]) }) : ctx);
+function wrapFeed(mod) {
+    if (!mod || typeof mod.startFeed !== 'function' || own(mod.startFeed, '__demoFeed')) return mod;
+    const orig = mod.startFeed;
+    const startFeed = function (ctx, ...a) { return orig.call(this, ctxOf(ctx), ...a); };
+    Object.defineProperty(startFeed, '__demoFeed', { value: true });
+    return Object.assign({}, mod, { startFeed });
+}
 /* The car's slower signals, as the car hands them over (raw values, as kit/runtime/car.js and AK Cluster ID8's
    src/car/vehicle.js read them), once a second from the panel: the cluster's time and trip computer, the outside
    temperature, the drive mode, the drive battery, the engine's kind (the selected gear: above, when it changes). (Apps on data.js have them from the panel already.) */
@@ -123,12 +200,21 @@ function slowSignals(feed, v) {
     // vSLISpeedValue (km/h / 5) only for a limit Speed Limit Assist has taken (ldmAdditionalSign TAKEOVER_SET) while the
     // limiter or the cruise control is on: the panel's sign is given as taken, by the limiter (on while a sign is set)
     const lim = num(v.limit) && v.limit >= 5 && v.limit <= 150 ? Math.round(v.limit / 5) : 0, set = num(v.assist) && v.assist > 0 ? Math.round(v.assist) : 0;
+    // (1.16.0) the driving assistant as the owner's drives of Nov 29 2026 named it (AK Cluster Layouts' adas_assist.js):
+    // the cruise control on with a set speed or the steering assist on; the steering assist's wheel and our lane's lines
+    const stw = v.adas && v.adas.stw || 'off', accOn = set > 0 || stw !== 'off';
+    const STW = { off: 'LDM_STW_OFF', green: 'LDM_STW_GREEN', yellow: 'LDM_STW_YELLOW', red: 'LDM_STW_RED' };
     feed('de.bmw.infotainment.displaydataserver.DisplayDataServer', 'functionalLibraryData', {
-        xSpeedLimitAssist: { vSLISpeedValue: lim, ldmAdditionalSign: lim ? 'TAKEOVER_SET' : 'TAKEOVER_NOT_SET', vSLISymbol: lim ? 'SLI_SYMBOL_SPEED_LIMIT' : 'SLI_NO_SYMBOL', vSLIAdditionalSign: 'NO_ADDITIONAL_SIGN' },
-        activeCruiseControl: { symbolACC: set ? 'ACC_ACTIVE' : 'ACC_OFF' },
+        xSpeedLimitAssist: { vSLISpeedValue: lim, ldmAdditionalSign: lim ? 'TAKEOVER_SET' : 'TAKEOVER_NOT_SET', vSLISymbol: lim ? 'LDM_VZA_VSLI_SPEED_LIMIT' : 'LDM_VZA_VSLI_NO_SYMBOL', vSLIDistanceValues: 'LDM_VSLI_DIST_OFF', vSLIAdditionalSign: 'NO_ADDITIONAL_SIGN', statusVZA: lim ? 'STATUS_ACTIVE' : 'STATUS_INACTIVE' },
+        activeCruiseControl: { symbolACC: accOn ? 'LDM_CAR_NORMAL' : 'LDM_CAR_OFF' },
+        trafficJamAssist: { steeringWheel: STW[stw] || STW.off, ldmHandsSymbol: stw === 'yellow' || stw === 'red' ? 'LDM_HANDS_ON' : 'LDM_HANDS_OFF',
+            laneMarkingLeft: stw === 'green' ? 'LDM_LINE_GREEN_CONTINOUS' : 'LDM_LINE_OFF', laneMarkingRight: stw === 'green' ? 'LDM_LINE_GREEN_CONTINOUS' : 'LDM_LINE_OFF' },
         statusLimiter: lim ? 'STATUS_ACTIVE' : 'STATUS_INACTIVE',
         cruiseCtrlSpeedHUD: set,
     });
+    // (1.16.0) the speed limit sign the front camera read (de.bmw.dass.TrafficSignRecognition, about twice a second on the
+    // car; presentClassLimitSpeed x 5): the cluster apps take their sign from it (no sign: none sent, they keep the last a while)
+    if (lim) fire('de.bmw.dass.TrafficSignRecognition', 'TrafficSignRecognition', { presentClassLimitSpeed: lim, nextClassLimitSpeed: 254, countryCodingTrafficSign: 7 }, feed);
     if (num(v.soc)) feed('de.bmw.infotainment.drivingexcitement.Efficiencytainment2', 'statusChargeOfBatteryHybrid', { displayChargingConditionHighVoltageStorage: Math.max(0, Math.min(100, Math.round(v.soc))) });
 }
 const fresh = () => VEH && Date.now() - vehAt < 3000;
@@ -156,8 +242,8 @@ const OVER = ['boostActual', 'boostTarget', 'iat', 'gearbox', 'outside', 'timing
 function wrapData(mod) {
     if (!mod || typeof mod.startData !== 'function' || own(mod.startData, '__demoData')) return mod;
     const orig = mod.startData;
-    const startData = function () {
-        const D = orig.apply(this, arguments);
+    const startData = function (ctx, ...a) {
+        const D = orig.call(this, ctxOf(ctx), ...a);
         if (!D || typeof D.data !== 'function') return D;
         const data = D.data.bind(D);
         D.data = function () {
@@ -303,6 +389,7 @@ Module._load = function (request, parent, isMain) {
     if (base === 'sim.js' && dir === 'kit' && typeof mod === 'function') return swap(mod, panelSim);
     if (base === 'cluster_render_client.js' && mod && typeof mod.ClusterRender === 'function') return swap(mod, demoRender);
     if (base === 'data.js' && mod && typeof mod.startData === 'function') return swap(mod, wrapData);
+    if (base === 'adas_feed.js' && mod && typeof mod.startFeed === 'function') return swap(mod, wrapFeed);
     if (base === 'readonly-diag.js' && ID8 && mod && typeof mod.ReadOnlyDiag === 'function') return swap(mod, demoDiag);
     return mod;
 };

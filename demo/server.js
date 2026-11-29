@@ -34,7 +34,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.15.1';
+const DEMO_VERSION = '1.16.0';
 const A = path.resolve(__dirname, '..');                       // this repository (akakingj/myapp-id7)
 const WEB = path.join(__dirname, 'web');
 const GFX = path.join(A, 'kit', 'emu', 'web', 'gfx');            // the car's draw engine as WebAssembly (GPL-3.0-or-later)
@@ -734,8 +734,18 @@ function onPage(ws, m) {
         Veh.extra.tt = tt; toPages(vehMsg());
         break;
     }
+    // (1.16.0) the road users the front camera sees: placed, moved, taken away; the light ahead; the steering assist
+    case 'adas':
+        Veh.extra.adas = ADAS.apply(Veh.extra.adas, m);
+        toPages(vehMsg());
+        break;
+    // (1.16.0) AK Cluster Layouts on the cluster in its ADAS look, the camera's road users on (its Settings > ADAS)
+    case 'adasView':
+        [['layout', 'adas'], ['adasLive', 'on'], ['show', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
+        appLog('info', 'demo: AK Cluster Layouts: ADAS look, the camera\'s road users on');
+        break;
     case 'extra':
-        if (m.k === 'tt') break;
+        if (m.k === 'tt' || m.k === 'adas') break;
         if (m.k === 'hudSize' && ['full', 'low'].indexOf(m.v) < 0) break;
         if (m.k === 'limit' && [0, 30, 50, 60, 80, 100, 120].indexOf(m.v) < 0) break;
         if (m.k === 'assist' && [0, 60, 90, 120].indexOf(m.v) < 0) break;
@@ -938,7 +948,8 @@ function bgMsg() {
 // (the cluster demo's car: tools/cluster_demo.html in akakingj/myapp-cluster)
 const VEH0 = { pedal: 0, throttle: 3, speed: 0, rpm: 750, gear: 0, stage: 'P', driveMode: 'COMFORT', boostActual: -0.6, torque: 20, timing: 10, hpfp: 60, lpfp: 5.2,
     oil: 96, coolant: 90, gearbox: 78, iat: 31, outside: 20, fuelPct: 55, frange: 520, steer: 0, yaw: 0, gLat: 0, gLong: 0, tyreP: 2.5, tyreT: 25, soc: 70, kw: 0, battTemp: 26, erange: 30 };
-const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, tt: {} };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
+const ADAS = require('./adas');
+const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, tt: {}, adas: ADAS.DEFAULT() };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
 /* ---------------- the car's kind: petrol, diesel, an M car, a plug-in hybrid ----------------
  * The Car profile's Engine decides (every app follows it); left to Auto, the demo's own (EXTRA vtype), which the car's
  * signals then say (Vehicle2 typeEngine, a plug-in hybrid's drive mode names and battery: demo/preload.js). The panel's
@@ -986,6 +997,7 @@ function setIn(id, k, v) {
 const Veh = { mode: 'auto', v: Object.assign({}, VEH0), extra: Object.assign({}, EXTRA0), auto: { phase: 'idle', t: 0 } };
 try { const s = JSON.parse(fs.readFileSync(path.join(DATA, 'car.json'), 'utf8')); Object.assign(Veh.extra, s.extra || {}); if (s.mode === 'manual') { Veh.mode = 'manual'; Object.assign(Veh.v, s.v || {}); } } catch (e) { /* the defaults */ }
 if (!Veh.extra.tt || typeof Veh.extra.tt !== 'object' || Array.isArray(Veh.extra.tt)) Veh.extra.tt = {};
+Veh.extra.adas = ADAS.clean(Veh.extra.adas);          // (1.16.0: the road users the front camera sees, demo/adas.js)
 delete Veh.extra.hudNav; delete Veh.extra.acc;          // (1.12.0's names: the HUD's guidance and assistant, now off until switched on)
 const KMH_PER_1000 = [0, 9, 15, 23, 31, 39, 48, 57, 66];
 function stepAuto(dt) {
@@ -1047,6 +1059,8 @@ function vehOut() {
         engineOn: v.rpm > 300, boostTarget: Math.max(0, v.boostActual + 0.05), battMin: v.battTemp - 1, battMax: v.battTemp + 1,
         indicator: Veh.extra.indicator, night: !!Veh.extra.night, vtype: kind, typeEngine: K.typeEngine,
         limit: Veh.extra.limit | 0, assist: Veh.extra.assist | 0,
+        // (1.16.0) what the front camera sees now (demo/adas.js): demo/preload.js sends it as the camera's events
+        adas: Veh.world || ADAS.world(Veh.extra.adas, Date.now()),
         tyres: { p: { FL: P - 0.02, FR: P, RL: P + 0.1, RR: P + 0.08 }, t: { FL: T - 1, FR: T, RL: T + 2, RR: T + 1 } },
     });
     // (no drive battery on a petrol, diesel or M car: none of its values)
@@ -1054,7 +1068,7 @@ function vehOut() {
     if (kind === 'diesel') delete o.timing;
     return o;
 }
-const vehMsg = () => ({ t: 'veh', mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo' });
+const vehMsg = () => ({ t: 'veh', mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null });
 const children = () => [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).filter((c) => c && c.connected);
 /** the car's own signals, as kit/tools/hu-stub.js feeds them (its "manual" signals: raw values, 20 a second): the apps
  *  see a live car, not their demo drive (the setting "demo" goes to Auto there) */
@@ -1071,6 +1085,7 @@ setInterval(() => {
     vehLast = now;
     if (now - (readProfile.at || 0) > 1000) { readProfile.at = now; readProfile(); }
     if (Veh.mode === 'auto') stepAuto(dt);
+    Veh.world = ADAS.world(Veh.extra.adas, now);
     vehSend();
     if (pages.size && now - vehPage >= 100) { vehPage = now; toPages(vehMsg()); }
     const keep = JSON.stringify({ mode: Veh.mode, v: Veh.mode === 'manual' ? Veh.v : undefined, extra: Veh.extra });
