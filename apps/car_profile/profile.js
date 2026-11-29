@@ -20,7 +20,7 @@ const KEYS = ['engine', 'lightStart', 'lightRed', 'shiftAt', 'rpmScale', 'redlin
 const FOLLOW = {
     // (the AK clusters' Car > Engine, Layouts, Centre and ID8 alike, has the same five; the other apps take a plug-in hybrid
     // as their own setting says: Auto, petrol)
-    engine: ['M Vitals', 'Redline', 'Warm-Up', 'Virtual Dyno', 'AK Cluster Layouts, Centre and ID8'],
+    engine: ['M Vitals', 'Redline', 'Warm-Up', 'Virtual Dyno', 'Active Sound', 'AK Cluster Layouts, Centre and ID8'],
     // the shift lights: yellow from (0: Auto, an M car's, else each app's), red from (0: Auto, where
     // the car's red zone begins, else each app's redline), the warning at the shift point (0: Auto, where the car's red
     // turns solid, else each app's redline less 300; 0.3.x: was "so many before the redline"), the rev scale's end; the
@@ -29,7 +29,7 @@ const FOLLOW = {
     lightRed: ['Redline', 'AK Cluster Layouts and ID8'],
     shiftAt: ['Redline', 'Warm-Up', 'AK Cluster Layouts, Centre and ID8'],
     rpmScale: ['M Vitals', 'Redline', 'Virtual Dyno', 'AK Cluster Layouts and ID8'],
-    redline: ['M Vitals', 'Redline', 'Warm-Up', 'AK Cluster Layouts, Centre and ID8'],
+    redline: ['M Vitals', 'Redline', 'Warm-Up', 'Active Sound', 'AK Cluster Layouts, Centre and ID8'],
     coldLimit: ['Redline', 'Warm-Up', 'AK Cluster Layouts, Centre and ID8'],
     coldGuard: ['Redline', 'Warm-Up', 'AK Cluster Layouts, Centre and ID8'],
     warmOil: ['Redline', 'Warm-Up', 'every AK Cluster app'],
@@ -69,7 +69,8 @@ const FOLLOW = {
     boostMax: ['M Vitals', 'AK Cluster Layouts, Centre and ID8'],
     // the engine's most power and torque, where the power and torque gauges end (Auto: the car's Sport Display's)
     powerMax: ['M Vitals', 'AK Cluster Layouts and ID8'],
-    torqueMax: ['AK Cluster Layouts and ID8'],
+    // (Active Sound 0.5.0: its full load at this torque)
+    torqueMax: ['Active Sound', 'AK Cluster Layouts and ID8'],
 };
 // (AK Cluster Layouts, Centre and Info: the cluster apps of akakingj/idrive7-cluster-info, each named where it follows
 // one, as their app.json "profile" says; AK Cluster ID8: akakingj/myapp-cluster-high's, the same way; every AK Cluster

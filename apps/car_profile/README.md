@@ -4,12 +4,12 @@ One place for the car's engine values and units. Set them here once and the othe
 
 | Setting | Followed by |
 |---|---|
-| Engine (Auto / Diesel / Petrol / Petrol, M car / Plug-in hybrid) | M Vitals, Redline, Warm-Up, Virtual Dyno, AK Cluster Layouts and Centre (*Engine*, the same five: an M car is a petrol car there), AK Cluster ID8 (*Engine*, the same five; an M car and a plug-in hybrid: its layers keep clear of the M display's boxes and the eDrive box) |
+| Engine (Auto / Diesel / Petrol / Petrol, M car / Plug-in hybrid) | M Vitals, Redline, Warm-Up, Virtual Dyno, Active Sound (*Engine*: the Auto redline), AK Cluster Layouts and Centre (*Engine*, the same five: an M car is a petrol car there), AK Cluster ID8 (*Engine*, the same five; an M car and a plug-in hybrid: its layers keep clear of the M display's boxes and the eDrive box) |
 | Yellow light at (Auto: an M car's 6500, else each app's) | Redline (*Lights from*), AK Cluster Layouts (the amber zone of ID6 M and ID7 M, Track's and GT3's tach turning yellow, Simple's rpm), AK Cluster Centre (*Shift light: starts at*), AK Cluster ID8 (*Yellow light at*: where the shift lights begin) |
 | Red light at (Auto: where the car's red zone begins, else the redline) | AK Cluster Layouts (the red zone, Simple's rpm red), AK Cluster ID8 (*Red light at*: the red zone) |
 | Shift now warning at (the shift point; Auto: where the car's red turns solid, else the redline less 300) | Redline (its fixed one), Warm-Up, AK Cluster Layouts, AK Cluster Centre (*Shift light: flashes at*), AK Cluster ID8 (*Shift now warning at*: the shift lights flash, the speed and the gear blink red) |
 | Gauge goes up to (the end of the rev scale) | M Vitals, Redline, Virtual Dyno (*Graph up to*), AK Cluster Layouts, AK Cluster ID8 (*Gauge goes up to*) |
-| Engine's top rpm (redline: the limiter) | M Vitals, Redline, Warm-Up, AK Cluster Layouts and Centre, AK Cluster ID8 (*Engine's top rpm*) |
+| Engine's top rpm (redline: the limiter) | M Vitals, Redline, Warm-Up, Active Sound (*Real redline*: the top of the real rpm it maps), AK Cluster Layouts and Centre, AK Cluster ID8 (*Engine's top rpm*) |
 | Cold rev limit | Redline, Warm-Up, AK Cluster Layouts and Centre, AK Cluster ID8 |
 | Cold-engine rev guard (On / Off) | Redline, Warm-Up, AK Cluster Layouts and Centre, AK Cluster ID8 (*Cold engine*) |
 | Oil is warm at | Redline, Warm-Up, AK Cluster Layouts, Centre (*Cold engine: oil warm at*) and Info, AK Cluster ID8 |
