@@ -34,8 +34,15 @@ async function background(bg) {
     const { settings, log, spec } = bg;
     const state = { at: 0, error: '', car: null };
     // Engine: Auto (from the car): which car this is (detect.js), written for the apps in its place
-    const car = Detect.create({ dataDir: bg.dataDir, log, onChange: () => write() });
+    const car = Detect.create({ dataDir: bg.dataDir, log, onChange: () => { write(); phevMark(); } });
     state.car = car;
+    // (1.15.9: a plug-in hybrid's own settings - its electric range when full - offered only for one: the engine set to
+    // Plug-in hybrid, or on Auto with a plug-in hybrid found. Hidden "phevShown", the rows' "when")
+    function phevMark() {
+        const e = settings.get('engine'), v = e === 'phev' || (e === 'auto' && !!state.car && state.car.kind() === 'phev');
+        if (settings.get('phevShown') !== v) settings.set('phevShown', v);
+    }
+    phevMark();
     const write = () => {
         try { P.publish(settings, spec.version, log, car.kind(), car.sport()); state.at = Date.now(); state.error = ''; } catch (e) { state.error = String(e && e.message || e); log.warn('car profile: ' + state.error); }
     };
@@ -80,7 +87,7 @@ async function background(bg) {
         if (to !== null) log.info('Electric range when full: ' + mi + ' mi is ' + to + ' km now');
     }
     write();
-    settings.onChange((key) => { if (P.KEYS.indexOf(key) >= 0) write(); });
+    settings.onChange((key) => { if (key !== 'phevShown') phevMark(); if (P.KEYS.indexOf(key) >= 0) write(); });
     // written again should it be gone (another start of the head unit's tmpfs, a hand cleaning /dev/shm)
     const timer = setInterval(write, 30000);
     if (timer.unref) timer.unref();
@@ -245,7 +252,9 @@ mgu.run({
             const gap = 16, pw = Math.floor((W - gap * 4) / 3), top = G.TOP + 4, bottom = G.pageBottom(cv) - 8;
             // (a row offered only with another value, "when": the colour theme with the classic skin)
             const group = (g) => items.filter((s) => s.group === g && (!settings.shown || settings.shown(s)));
-            const column = (i, panels) => {
+            const column = (i, all) => {
+                // (a panel with no row offered left out: the battery's on a car that is no plug-in hybrid)
+                const panels = all.filter(([g]) => [].concat(g).some((x) => group(x).length));
                 // each panel's rows 56 apart, 52 where two share a column; the last panel down to the page's bottom
                 // (a lone panel of more than 7 rows: closer, so they fit down to the page's bottom)
                 const x = gap + i * (pw + gap);

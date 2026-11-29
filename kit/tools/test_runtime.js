@@ -55,7 +55,7 @@ const ccu = (k, pb, df) => { const b = Buffer.alloc(5); b.writeUInt16BE(k, 1); b
 const touch = (phase, x, y) => { const b = Buffer.alloc(12); b.writeUInt32LE(phase, 0); b.writeFloatLE(x, 4); b.writeFloatLE(y, 8); return b; };
 
 /** A Display on the stand-in renderer, the kit running the screen (full-screen layout, touch), shown. */
-async function setup() {
+async function setup(settings) {
     let conn = null;
     onConn = (c) => { conn = c; ready(c); };
     const log = { errors: [], info() {}, warn() {}, debug() {}, error: (...a) => log.errors.push(a) };
@@ -65,7 +65,7 @@ async function setup() {
         setVisible: (v) => { if (v) vis.add('MAIN'); else vis.delete('MAIN'); visH.forEach((fn) => fn('MAIN', v)); },
     };
     const spec = { id: 'test', title: 'Test', screens: [{ name: 'MAIN', kind: 'canvas', buttons: [['BTN_SETTINGS', 'Settings']] }] };
-    const d = new Display(ui, log, spec, { get: () => undefined, onChange() {} }, () => themes.theme());
+    const d = new Display(ui, log, spec, settings || { get: () => undefined, onChange() {} }, () => themes.theme());
     assert(await waitFor(() => conn && d.active() && d.own()), 'display on the renderer');
     return { d, ui, log, c: conn, end() { d.closeSheet(); d.gpu.close(); clearInterval(d.keepTimer); } };
 }
@@ -117,6 +117,26 @@ test('unchanged frames: not sent again, but one a second (the renderer hides an 
         t.d.closeSheet(); await sleep(50);
         assert.strictEqual(c.frames.length, n + 1, 'the sheet closed');
     } finally { t.end(); }
+});
+
+test('the layout or renderer set to a value that draws the same: the sheet stays open; Standard or Software: it closes', async () => {
+    const vals = { layout: 'app', renderer: 'app' }, fns = [];
+    const st = { get: (k) => vals[k], onChange: (fn) => fns.push(fn) };
+    const set = (k, v) => { vals[k] = v; fns.forEach((fn) => fn(k, v)); };
+    const t = await setup(st);
+    try {
+        page(t.d, 10);
+        assert(t.d.openSheet({ draw: (r) => { r.fillRect(0, 0, 50, 50, '#0000ff'); return []; }, move() {} }));
+        // (the Car profile's own Each app / Full screen / GPU: its page drawn as before)
+        set('layout', 'full'); set('renderer', 'auto'); set('layout', 'app');
+        assert(t.d.sheet, 'the same drawing: still open');
+        set('layout', 'standard');
+        assert(!t.d.sheet, 'Standard: closed');
+        set('layout', 'full');
+        assert(t.d.openSheet({ draw: () => [], move() {} }));
+        set('renderer', 'software');
+        assert(!t.d.sheet, 'Software: closed');
+    } finally { if (t.d.gpu) t.end(); else { clearInterval(t.d.keepTimer); if (t.c && t.c.end) t.c.end(); } }
 });
 
 test('a sheet\'s press, back and touch target that throw: logged, the app runs on', async () => {

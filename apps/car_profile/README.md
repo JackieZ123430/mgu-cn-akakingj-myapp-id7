@@ -22,7 +22,7 @@ One place for the car's engine values and units. Set them here once and the othe
 | Pressure unit | M Vitals, Redline HUD (boost and tyres), Live Data, AK Cluster Layouts, Centre and Info, AK Cluster ID8 |
 | Fuel use unit | Redline HUD, AK Cluster Layouts and AK Cluster ID8 (*Fuel economy unit*: each of the four) |
 | Torque unit, Power unit | M Vitals, Redline HUD, Virtual Dyno, AK Cluster Layouts and Centre (Info: the torque unit), AK Cluster ID8 |
-| Electric range when full (kept in km, shown in miles with mph: 50 km is 31 mi) | eDrive (*Electric range when full, 20 °C*, in its distance unit), AK Cluster Layouts and Centre, AK Cluster ID8: a plug-in hybrid's electric range from its charge while the car gives none (ID8: its battery gauge against it too) |
+| Electric range when full (kept in km, shown in miles with mph: 50 km is 31 mi; offered for a plug-in hybrid only - the Engine set to Plug-in hybrid, or on Auto with one found, 1.15.9) | eDrive (*Electric range when full, 20 °C*, in its distance unit), AK Cluster Layouts and Centre, AK Cluster ID8: a plug-in hybrid's electric range from its charge while the car gives none (ID8: its battery gauge against it too) |
 | Start on the cluster (AK Cluster Layouts, AK Cluster ID8 or none: the one that comes up at every start - its Show on the cluster turned on, and it keeps the cluster from the other whichever came up first) | AK Cluster Layouts, AK Cluster ID8 (*Start on the cluster with the car*) |
 | Speed limit sign (Each app / On / Off) | AK Cluster Layouts, AK Cluster ID8 (*Speed limit sign*: the limit sign, with the camera's signs beside it) |
 | No stopping signs (On / Off; Off at first: in town the camera reads one every half minute) | AK Cluster Layouts, AK Cluster ID8 (*No stopping signs*) |

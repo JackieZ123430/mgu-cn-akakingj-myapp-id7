@@ -124,9 +124,18 @@ class Display {
             this._syncVisible();
         });
         if (this.ui.onFocus) this.ui.onFocus((name) => { if (name === this.screen.name) { this._syncVisible(); this._lost(); } });
+        // (the sheet closes only when the screen's way of drawing changes - Standard, or Software, can't show it. A
+        // value that draws the same, as the Car profile's Each app / Full screen / GPU set for the other apps, keeps it
+        // open: the owner's Car profile went back to its page on each of them)
+        const drawn = () => this.layout() + '/' + ((process.env.MGU_RENDERER || this.settings.get('renderer') || 'auto') !== 'software');
+        let drawnWas = drawn();
         settings.onChange((k) => {
-            if (k === 'layout' || k === 'renderer') this.closeSheet();
-            if (k === 'layout') { this._place(); this.lastWords = null; }
+            if (k === 'layout' || k === 'renderer') {
+                const now = drawn();
+                if (now !== drawnWas) this.closeSheet();
+                drawnWas = now;
+            }
+            if (k === 'layout') { this._place(); this.lastWords = null; if (this.sheet) this._paintSheet(); }
             if (k === 'theme' || k === 'skin') { this.bgShown = null; this.lastWords = null; }
             if (k === 'renderer') this._mode();
         });

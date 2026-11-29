@@ -59,6 +59,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
     const targets = () => last.targets.filter((q) => /^row_/.test(q.key));
 
     await check('a place on one of the two tabs for every setting, none overlapping', async () => {
+        settings.set('engine', 'phev');     // (the plug-in hybrid's rows too)
         const all = [];
         for (const i of [1, 0]) {
             await tab(i);
@@ -72,8 +73,23 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
             all.push(...t);
         }
         assert.deepStrictEqual(all.map((q) => q.key.slice(4)).sort(), SPEC.settings.filter((s) => !s.hidden).map((s) => s.key).sort());
+        settings.set('engine', 'auto');
+    });
+    await check('a plug-in hybrid\'s rows (electric range when full) only for one: set so, or found on Auto (1.15.9)', async () => {
+        const has = async () => { await tab(1); await frame(); return targets().some((q) => q.key === 'row_eFullKm'); };
+        const titles = () => last.texts.map((x) => x.str);
+        settings.set('engine', 'petrol');
+        assert.strictEqual(await has(), false, 'a petrol car: no battery');
+        assert(titles().indexOf('Battery') < 0, 'nor its panel');
+        assert(targets().some((q) => q.key === 'row_clusterStart'), 'the cluster panel still there');
+        settings.set('engine', 'phev');
+        assert.strictEqual(await has(), true, 'Plug-in hybrid set');
+        settings.set('engine', 'auto');
+        assert.strictEqual(await has(), false, 'Auto, no plug-in hybrid found');
+        await tab(0);
     });
     await check('the apps that follow each setting: on its row, whole, inside it (11 px at least)', async () => {
+        settings.set('engine', 'phev');
         let seen = 0;
         for (const i of [0, 1]) {
             await tab(i); await frame();
@@ -90,6 +106,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
             last.texts.length = 0;
         }
         assert.strictEqual(seen, SPEC.settings.filter((s) => (P.FOLLOW[s.key] || []).length).length, 'every one looked at');
+        settings.set('engine', 'auto');
     });
     await check('the gauges\' values in the units set here: power every 50, torque every 10 kgm, boost and speed in their units (1.15.7)', async () => {
         const was = ['powerUnit', 'torqueUnit', 'pressUnit', 'speedUnit', 'powerMax', 'torqueMax', 'boostMax', 'speedMax'].map((k) => [k, settings.get(k)]);
@@ -124,6 +141,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
     });
     await check('Electric range when full: in km, in miles with mph, in both while the speed unit is each app\'s', async () => {
         const was = [settings.get('speedUnit'), settings.get('eFullKm')];
+        settings.set('engine', 'phev');     // (offered for a plug-in hybrid)
         settings.set('eFullKm', 50);
         settings.set('speedUnit', 'app');
         assert.strictEqual(settings.display('eFullKm'), '50 km / 31 mi');
@@ -141,7 +159,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
         assert(last && rows.length > 0);
         assert(sheet.rows().some((r) => r.label === '50 km / 31 mi'), 'its values\' list in both');
         sheet.back(); sheet = null;
-        settings.set('speedUnit', was[0]); settings.set('eFullKm', was[1]);
+        settings.set('speedUnit', was[0]); settings.set('eFullKm', was[1]); settings.set('engine', 'auto');
     });
     await check('the colour theme only with the classic skin (or each app\'s)', async () => {
         await tab(1);
@@ -251,6 +269,8 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
         assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dd, 'car.json'), 'utf8')).phev, true, 'kept for the next start');
         await app.start(c2);
         assert.strictEqual(s.display('engine'), 'Auto  \u00b7  Plug-in hybrid (petrol)', 'its row says what was found');
+        assert.strictEqual(s.get('phevShown'), true, 'found on Auto: its electric range offered');
+        assert.strictEqual(s.shown(s.item('eFullKm')), true);
         // the gauges on Auto, as the G20's own cluster: a plug-in hybrid's petrol engine (a 330i's) 7000, red from 6000
         // (hatched), solid from 6500 - the shift warning - the yellow each app's, 260
         const all = () => JSON.parse(fs.readFileSync(process.env.MGU_CAR_PROFILE, 'utf8')).values;
