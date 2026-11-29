@@ -22,6 +22,8 @@ Changes in akakingj/myapp-id7 (0.5.0):
 - kit/runtime/car.js (shared kit, MIT): an optional fourth argument { pollMs } re-reads the engine speed and road
   speed, and data().receivedAt gives each value's arrival time, as the original's kit does; every other app as before.
 - Korean text in kit/runtime/locales/ko.tsv. The phone page (web-page.js) is still English.
+- ui.js (0.5.1): the iDrive 7 skin for the page's own drawing as the kit's panels and lists - no cards, a fine divider,
+  flat framed tiles, the selected engine in the focus gradient, regular weight in normal case, square corners.
 
 qr_vendor.js: QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT License
 (https://github.com/kazuhikoarase/qrcode-generator):

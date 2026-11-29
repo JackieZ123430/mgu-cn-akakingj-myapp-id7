@@ -20,6 +20,12 @@ const TOP = 52, EDGE = 24, FOOT_Y = 452, FOOT_H = 52;
 function makeUi(G) {
     const withAlpha = G.withAlpha;
     const LIT = { literal: true };
+    // (myapp-id7) the iDrive 7 skin (setting "skin", the Car profile's): as the kit's own panels and lists draw it -
+    // no cards, values on the black under a fine divider, flat tiles with a fine frame, the selection in the focus
+    // gradient, regular-weight text in normal case, square corners. Classic draws as the original. Set by draw().
+    let SK = false;
+    const cap = (s) => (SK ? s : String(s).toUpperCase());
+    const R = (r) => (SK ? Math.min(3, r) : r);
     function ascii(v) { return String(tr(String(v === undefined || v === null ? '' : v))).replace(/[^\x20-\x7e\u00b7\u3131-\u318e\uac00-\ud7a3]/g, '?'); }
     function fit(cv, value, size, width, opts) {
         const o = Object.assign({}, opts || {}, LIT);
@@ -30,9 +36,24 @@ function makeUi(G) {
     }
     function label(cv, text, x, y, size, color, width, opts) {
         const o = Object.assign({}, opts || {}, LIT);
+        if (SK && o.font === 'bold') { o.font = 'label'; o.spacing = 0; }
         return cv.text(width ? fit(cv, text, size, width, o) : ascii(text), x, y, size, color, o);
     }
-    function card(cv, x, y, w, h, fill) { cv.roundRect(x, y, w, h, 14, fill || withAlpha('#b4bccc', 0.07)); }
+    function card(cv, x, y, w, h, fill) {
+        if (SK) { cv.fillRect(x, y, w, 1, withAlpha('#ffffff', 0.16)); return; }
+        cv.roundRect(x, y, w, h, 14, fill || withAlpha('#b4bccc', 0.07));
+    }
+    /** A tile (engine, tuning row): classic a rounded card; iDrive 7 flat with a fine frame, the selected one in the focus gradient. */
+    function tile(cv, t, x, y, w, h, r, on) {
+        const S = t.sel || t.accent;
+        if (SK) {
+            if (on) G.focusFill(cv, t, x, y, w, h, 2, 1);
+            else { cv.roundRect(x, y, w, h, 3, withAlpha('#ffffff', 0.04)); cv.strokeRoundRect(x, y, w, h, 3, 1.5, t.line || withAlpha('#ffffff', 0.3)); }
+            return;
+        }
+        cv.roundRect(x, y, w, h, r, on ? withAlpha(S, 0.28) : withAlpha('#b4bccc', 0.07));
+        if (on) cv.strokeRoundRect(x, y, w, h, r, 2, S);
+    }
     function btn(cv, t, x, w, text, run, opts) { return G.button(cv, t, x, FOOT_Y, w, FOOT_H, text, run, Object.assign({ key: text }, opts || {})); }
 
     /* ---------------- Sound ---------------- */
@@ -51,13 +72,14 @@ function makeUi(G) {
         }
         const live = vm.audible;
         if (vm.rpm > 1) cv.arc(cx, cy, r - 18, r, -135, ang(vm.rpm), vm.rpm >= p.redline * 0.97 ? t.crit : live ? t.accent2 : t.dim, { round: true });
-        cv.text(vm.running ? String(Math.round(vm.rpm / 10) * 10) : '--', cx, cy + 12, 78, live ? t.text : t.dim, { align: 'center', font: 'bold', literal: true });
-        cv.text('RPM', cx, cy + 48, 20, t.dim, { align: 'center', font: 'bold', spacing: 3, literal: true });
+        cv.text(vm.running ? String(Math.round(vm.rpm / 10) * 10) : '--', cx, cy + 12, 78, live ? t.text : t.dim, { align: 'center', font: SK ? 'light' : 'bold', literal: true });
+        cv.text(SK ? 'rpm' : 'RPM', cx, cy + 48, SK ? 22 : 20, t.dim, { align: 'center', font: SK ? 'label' : 'bold', spacing: SK ? 0 : 3, literal: true });
         // load bar
         const bw = 180, bx = cx - bw / 2, by = cy + 78;
-        cv.roundRect(bx, by, bw, 12, 6, t.track);
-        if (vm.running) cv.roundRect(bx, by, Math.max(12, bw * vm.load), 12, 6, t.sel || t.accent);
-        cv.text(tr('LOAD') + ' ' + (vm.running ? Math.round(vm.load * 100) + ' %' : '--'), cx, by + 40, 18, t.dim, { align: 'center', font: 'bold', spacing: 2, literal: true });
+        cv.roundRect(bx, by, bw, 12, R(6), t.track);
+        if (vm.running) cv.roundRect(bx, by, Math.max(12, bw * vm.load), 12, R(6), t.sel || t.accent);
+        cv.text(tr(SK ? 'Load' : 'LOAD') + ' ' + (vm.running ? Math.round(vm.load * 100) + ' %' : '--'), cx, by + 40, SK ? 20 : 18, t.dim,
+            { align: 'center', font: SK ? 'label' : 'bold', spacing: SK ? 0 : 2, literal: true });
     }
     function statusRow(cv, t, x, y, w, name, value, state) {
         const c = state === 'ok' ? '#3ddc97' : state === 'warn' ? t.warn : state === 'bad' ? t.crit : t.dim;
@@ -70,7 +92,7 @@ function makeUi(G) {
         tach(cv, t, vm, EDGE + 300, TOP + 228, 196);
         const x = EDGE + 624, w = W - EDGE - x;
         card(cv, x, TOP, w, FOOT_Y - TOP - 14);
-        label(cv, vm.profile.group.toUpperCase() + '  -  ' + E.spec(vm.profile).toUpperCase(), x + 28, TOP + 40, 16, t.dim, w - 56, { font: 'bold', spacing: 2 });
+        label(cv, cap(tr(vm.profile.group)) + '  -  ' + cap(E.spec(vm.profile)), x + 28, TOP + 40, SK ? 20 : 16, t.dim, w - 56, { font: 'bold', spacing: 2 });
         label(cv, vm.profile.name, x + 28, TOP + 88, 42, t.text, w - 56, { font: 'bold' });
         label(cv, vm.profile.desc, x + 28, TOP + 126, 21, t.dim, w - 56);
         cv.fillRect(x + 28, TOP + 150, w - 56, 1, withAlpha('#ffffff', 0.12));
@@ -82,7 +104,7 @@ function makeUi(G) {
         fx += btn(cv, t, fx, 170, '< Prev', a.prev) + 12;
         fx += btn(cv, t, fx, 170, 'Next >', a.next) + 28;
         fx += btn(cv, t, fx, 120, 'Vol -', a.volDown) + 12;
-        if (cv.own) cv.text(Math.round(vm.volume * 100) + ' %', fx + 60, FOOT_Y + 35, 24, t.text, { align: 'center', font: 'bold', literal: true });
+        if (cv.own) cv.text(Math.round(vm.volume * 100) + ' %', fx + 60, FOOT_Y + 35, 24, t.text, { align: 'center', font: SK ? 'label' : 'bold', literal: true });
         fx += 132;
         btn(cv, t, fx, 120, 'Vol +', a.volUp);
         if (!cv.own) label(cv, 'Volume ' + Math.round(vm.volume * 100) + ' %', EDGE + 624 + 28, TOP + 376, 18, t.dim, 400);
@@ -94,12 +116,11 @@ function makeUi(G) {
         E.PROFILES.forEach((p, i) => {
             const c = i % cols, r = Math.floor(i / cols), x = EDGE + c * (cw + gap), y = TOP + r * (ch + 8);
             const on = p.id === vm.profile.id, S = t.sel || t.accent;
-            cv.roundRect(x, y, cw, ch, 14, on ? withAlpha(S, 0.28) : withAlpha('#b4bccc', 0.07));
-            if (on) cv.strokeRoundRect(x, y, cw, ch, 14, 2, S);
+            tile(cv, t, x, y, cw, ch, 14, on);
             const tuned = vm.cfg.tune && vm.cfg.tune[p.id];
-            label(cv, p.name, x + 16, y + 31, 21, t.text, cw - 32, { font: 'bold' });
-            label(cv, E.spec(p), x + 16, y + 57, 16, t.dim, tuned ? cw - 100 : cw - 32);
-            if (tuned) label(cv, 'TUNED', x + cw - 16, y + 57, 14, t.accent2 || t.warn, 80, { align: 'right', font: 'bold', spacing: 1 });
+            label(cv, p.name, x + 16, y + 31, SK ? 22 : 21, on && SK ? '#ffffff' : t.text, cw - 32, { font: 'bold' });
+            label(cv, E.spec(p), x + 16, y + 57, 16, on && SK ? withAlpha('#ffffff', 0.75) : t.dim, tuned ? cw - 100 : cw - 32);
+            if (tuned) label(cv, SK ? 'Tuned' : 'TUNED', x + cw - 16, y + 57, SK ? 16 : 14, on && SK ? '#ffffff' : t.accent2 || t.warn, 80, { align: 'right', font: 'bold', spacing: 1 });
             if (cv.target) cv.target(x, y, cw, ch, () => a.pick(p.id), 'ENG_' + p.id);
         });
         let fx = EDGE;
@@ -118,13 +139,14 @@ function makeUi(G) {
         keys.forEach((c, i) => {
             const col = Math.floor(i / rowsPer), row = i % rowsPer;
             const x = EDGE + col * (cw + gap), y = TOP + row * rh, v = tune[c.key] === undefined ? 1 : tune[c.key];
-            cv.roundRect(x, y, cw, rh - 8, 12, withAlpha('#b4bccc', 0.07));
+            // (iDrive 7: a list row, a fine line over it as the kit's tables)
+            if (SK) cv.fillRect(x, y, cw, 1, withAlpha(t.line || '#ffffff', 0.7)); else cv.roundRect(x, y, cw, rh - 8, 12, withAlpha('#b4bccc', 0.07));
             label(cv, c.name, x + 18, y + 25, 20, t.text, 230, { font: 'bold' });
             label(cv, c.desc, x + 18, y + 47, 14, t.dim, 300);
             // bar: 0..200 %, mark at 100 %
             const bx = x + 340, bw = cw - 340 - 210, by = y + 22;
-            cv.roundRect(bx, by, bw, 12, 6, t.track);
-            if (v > 0) cv.roundRect(bx, by, Math.max(12, bw * v / E.TUNE_MAX), 12, 6, v === 1 ? withAlpha(S, 0.6) : S);
+            cv.roundRect(bx, by, bw, 12, R(6), t.track);
+            if (v > 0) cv.roundRect(bx, by, Math.max(12, bw * v / E.TUNE_MAX), 12, R(6), v === 1 ? withAlpha(S, 0.6) : S);
             cv.fillRect(bx + bw / 2 - 1, by - 5, 2, 22, withAlpha('#ffffff', 0.5));
             label(cv, v === 0 ? 'Off' : pct(v), bx + bw / 2, by + 36, 14, v === 1 ? t.dim : t.text, 120, { align: 'center', font: 'bold' });
             G.button(cv, t, x + cw - 196, y + 6, 88, rh - 20, '-', () => a.tuneStep(c.key, -1), { key: 'T-' + c.key });
@@ -141,7 +163,7 @@ function makeUi(G) {
     function qr(cv, t, link, x, y, size) {
         let code = null;
         if (link) try { code = qrcode(0, 'M'); code.addData(link); code.make(); } catch (_) { code = null; }
-        cv.roundRect(x, y, size, size, 14, code ? '#ffffff' : withAlpha('#000000', 0.45));
+        cv.roundRect(x, y, size, size, R(14), code ? '#ffffff' : withAlpha('#000000', 0.45));
         if (!code) { cv.text(tr('NO LINK'), x + size / 2, y + size / 2, 22, t.warn, { align: 'center', font: 'bold', literal: true }); return; }
         const n = code.getModuleCount(), quiet = 3, cell = Math.floor(size / (n + quiet * 2)), span = cell * (n + quiet * 2);
         const ox = x + Math.floor((size - span) / 2), oy = y + Math.floor((size - span) / 2);
@@ -156,7 +178,7 @@ function makeUi(G) {
             ph.listening ? t.text : t.warn, size, { align: 'center' });
         const x = EDGE + size + 72, w = W - EDGE - x;
         card(cv, x, TOP, w, FOOT_Y + FOOT_H - TOP);
-        label(cv, 'ENGINE SOUND FROM YOUR PHONE', x + 28, TOP + 40, 16, t.dim, w - 56, { font: 'bold', spacing: 2 });
+        label(cv, SK ? 'Engine sound from your phone' : 'ENGINE SOUND FROM YOUR PHONE', x + 28, TOP + 40, SK ? 22 : 16, t.dim, w - 56, { font: 'bold', spacing: 2 });
         const steps = [
             { ok: ph.listening, text: ph.listening ? 'App listens on port ' + ph.port : 'Port ' + ph.port + ': ' + (ph.error || 'starting') },
             { ok: ph.net.ready, warn: !ph.net.known, text: ph.net.ready ? 'Car Wi-Fi port open (mgu-sound-net)' : ph.net.known ? 'Port helper: ' + (ph.net.error || 'waiting') : 'Port helper mgu-sound-net not running - install it in MGU Store' },
@@ -166,7 +188,7 @@ function makeUi(G) {
         steps.forEach((s, i) => {
             const y = TOP + 92 + i * 56, c = s.ok ? '#3ddc97' : s.warn ? t.warn : t.crit;
             cv.circle(x + 44, y - 8, 16, withAlpha(c, 0.18));
-            cv.text(String(i + 1), x + 44, y, 20, c, { align: 'center', font: 'bold', literal: true });
+            cv.text(String(i + 1), x + 44, y, 20, c, { align: 'center', font: SK ? 'label' : 'bold', literal: true });
             label(cv, s.text, x + 76, y, 22, s.ok ? t.text : t.dim, w - 110);
         });
         label(cv, ph.link, x + 28, TOP + 340, 18, t.dim, w - 56);
@@ -218,6 +240,7 @@ function makeUi(G) {
     }
 
     function draw(cv, t, vm, a) {
+        SK = !!(t && t.skin === 'idrive7');
         cv.clear(t.bg);
         if (vm.page === PAGE.SOUND) drawSound(cv, t, vm, a);
         else if (vm.page === PAGE.ENGINES) drawEngines(cv, t, vm, a);
@@ -228,7 +251,7 @@ function makeUi(G) {
         G.frame(cv, t, TABS, vm.page, badges);
         if (vm.notice) {      // toast in the free part of the tab bar, between the tabs and the badges
             const cx = 1000, w = Math.min(640, cv.textWidth(ascii(vm.notice), 19, LIT) + 48);
-            cv.roundRect(cx - w / 2, 3, w, 30, 15, withAlpha(t.sel || t.accent, 0.25));
+            cv.roundRect(cx - w / 2, 3, w, 30, R(15), withAlpha(t.sel || t.accent, 0.25));
             label(cv, vm.notice, cx, 24, 19, t.text, w - 32, { align: 'center' });
         }
         return cv;
