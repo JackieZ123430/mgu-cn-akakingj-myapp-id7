@@ -68,6 +68,7 @@ jobs:
       - run: node kit/tools/test_mgu_storage.js
       - run: node kit/tools/test_sys_monitor.js
       - run: node kit/tools/test_sys_monitor_layout.js
+      - run: node kit/tools/test_active_sound.js
       - run: node kit/tools/test_edrive.js
       - run: node kit/tools/test_linkqueue.js
       - run: node kit/tools/test_fastkw.js

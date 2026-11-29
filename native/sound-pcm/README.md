@@ -1,0 +1,28 @@
+# Active Sound PCM Output 0.1.0 (`mgu-sound-pcm`)
+
+[Active Sound](../../apps/active_sound/README.ko.md)가 헤드유닛 스피커로 소리를 낼 때 쓰는 도구입니다. MGU Store가 `/var/opt/mgu-sound-pcm/current/`에 설치합니다. Active Sound가 소리를 낼 때만 root가 아닌 일반 자식 프로세스로 실행하며, 서비스·열린 포트·설정이 없습니다.
+
+- `mgu-gamestation-audio` 0.2.0(GPL-2.0-only, 이 폴더의 `LICENSE`)에서 파생했습니다.
+  - stdin으로 받은 PCM(S16_LE, 스테레오, 48 kHz)을 헤드유닛의 `libasound.so.2`(실행할 때 불러옴)로 내보냅니다.
+  - stdout에는 JSON 상태 줄을 씁니다.
+  - EOF, SIGTERM, 또는 입력이 160 ms 동안 없으면 끝납니다.
+  - ALSA 버퍼는 최대 120 ms(목표 64 ms)입니다.
+  - `--probe <출력>`: 형식만 맞춰 보고 바로 닫습니다.
+- `[plug:]smartx:<소스>_CF_48_STEREO` 형식만 받습니다.
+  - 거부: `default`, `dmix`, `hw:`, `plughw:`
+  - 이름에 다음이 들어가면 거부: CarPlay, Android Auto, 전화(HFP), 음성, 내비 안내, 경고음·차임·PDC, 라디오·튜너, 블루투스(A2DP), 긴급 호출, `OapGenericMedia`
+- 어떤 BMW 미디어 소스를 쓸지는 앱의 `hu_route.js`가 AudioManager로 정합니다.
+  - 존재하고 사용 가능한 소스만 씁니다.
+  - 앞 스피커가 비어 있을 때만 씁니다.
+  - 끊는 연결은 앱이 직접 만들고 확인받은 것뿐입니다.
+
+## 빌드
+
+`./build.sh`는 빌드하는 PC의 gcc로 빌드합니다.
+
+- `glibc217.S`가 `crt1.o`를 대신하고, `__libc_start_main`과 `dl*` 함수를 GLIBC_2.2.5 버전에 묶습니다. `symver.h`는 C 코드에서 같은 일을 합니다.
+- 결과물이 GLIBC_2.17보다 새 버전을 요구하면 스크립트가 실패합니다.
+
+akakingj/myapp-id7로 가져올 때 이 폴더의 소스로 다시 빌드해 보니, 원본 저장소의 `mgu-sound-pcm`과 바이트 단위까지 같았습니다(SHA-256 `356426d0…115d2`).
+
+원본: [NamelsMissing/mgu-apps](https://github.com/NamelsMissing/mgu-apps) `native/sound-pcm` (53408fa).

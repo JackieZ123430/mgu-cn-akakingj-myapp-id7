@@ -1,0 +1,43 @@
+Active Sound (active_sound)
+
+From NamelsMissing/mgu-apps (https://github.com/NamelsMissing/mgu-apps), commit 53408fa (Active Sound 0.4.1),
+brought into akakingj/myapp-id7 with its author's agreement, with its two tools:
+  native/sound-net (Active Sound Phone Port, mgu-sound-net 0.1.0)   GPL-3.0, native/sound-net/LICENSE
+  native/sound-pcm (Active Sound PCM Output, mgu-sound-pcm 0.1.0)   GPL-2.0-only, native/sound-pcm/LICENSE
+                   (derived from mgu-gamestation-audio 0.2.0; the binary rebuilt from its source with build.sh:
+                   the same bytes as the original's)
+
+Licence: GPL-3.0-only (this folder's LICENSE), as the original repository. The rest of akakingj/myapp-id7 keeps its
+own MIT licence; this app's code and its test (kit/tools/test_active_sound.js) stay under the GPL.
+
+Changes in akakingj/myapp-id7 (0.5.0):
+- app.json: this repository's settings (Skin, Screen layout, Renderer, the Car profile's theme), the renderer /
+  controller gate and both tools it needs (requires); the engine type signal (Vehicle2 statusVehiclePartType).
+- main.js: the real redline and the full-load torque are settings that follow the Car profile (Engine's top rpm,
+  Torque gauge up to; Auto: the engine profile's redline from kit/engine.js, 400 Nm), no longer kept in
+  active-sound.json; the data folder made without { recursive: true } (Node 8.16.2 on the head unit threw EEXIST,
+  so the settings were never saved); player.js the same for the WAV export.
+- ui.js: every text through the kit's translation (Korean), Hangul kept; the Setup rows say where the redline and
+  torque come from.
+- kit/runtime/car.js (shared kit, MIT): an optional fourth argument { pollMs } re-reads the engine speed and road
+  speed, and data().receivedAt gives each value's arrival time, as the original's kit does; every other app as before.
+- Korean text in kit/runtime/locales/ko.tsv. The phone page (web-page.js) is still English.
+
+qr_vendor.js: QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT License
+(https://github.com/kazuhikoarase/qrcode-generator):
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+  to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+  the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+  THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+  CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
+
+Built on cauliflowermossgrape/idrive7-apps (MIT): the runtime and renderer.

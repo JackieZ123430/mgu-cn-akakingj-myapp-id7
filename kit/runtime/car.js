@@ -7,6 +7,11 @@
  *   car.setRedline(rpm) -> the demo drive revs to this rpm (default 7000)
  *   car.data()      -> { rpm, speed, gLong, gLat, coolant, oil, gear, torque, demo }
  *   car.onSample(fn)-> fn(data, tMs) on every new speed/rpm/accel sample (also in demo, 20 Hz)
+ *   new Car(ctx, groups, extra, { pollMs }) (optional, 3000..60000): the engine speed and road speed (CDS,
+ *                      Vehicle2) also re-read that often - BMW notifies them on change only, so a steady
+ *                      idle sends nothing; Active Sound's "no fresh rpm" silence needs the readback.
+ *                      Every other app leaves it out: event-only, as before.
+ *   data().receivedAt = { key: ms } when each live value last arrived (not with demo data)
  *
  * Scalings are BMW's own (M Laptimer TypeConverters); an app's app.json
  * "config.scaling" entries override them. The app's app.json "signals" must
@@ -103,8 +108,10 @@ class GearGuess {
 }
 
 class Car {
-    constructor(ctx, groups, extra) {
+    constructor(ctx, groups, extra, opts) {
         this.ctx = ctx; this.log = ctx.log;
+        this.pollMs = opts && Number.isFinite(opts.pollMs) && opts.pollMs >= 3000 && opts.pollMs <= 60000 ? opts.pollMs : 0;
+        this.updatedAt = {};
         const over = (ctx.spec.config && ctx.spec.config.scaling) || {};
         this.S = Object.assign({}, SCALE, over);
         this.live = {}; this.lastCar = 0; this.listeners = [];
@@ -118,7 +125,7 @@ class Car {
         };
         const put = (k, v, tick) => {
             if (v === null || v === undefined || (typeof v === 'number' && !isFinite(v))) return;
-            this.live[k] = v; this.lastCar = Date.now();
+            this.live[k] = v; this.lastCar = Date.now(); this.updatedAt[k] = this.lastCar;
             // learned gear while driving; nothing at a standstill - the guess can't tell P, N or D
             // there, and "N" shown in park or in D was wrong
             if (k === 'rpm' || k === 'speed') { const g = this.guess.feed(this.live.rpm, this.live.speed); if (g !== null || this.live.speed < 3) this.guessed = this.live.speed < 3 ? undefined : g; }
@@ -171,8 +178,12 @@ class Car {
         // a while" doesn't mean "no car": once a signal's provider is there, stay on live data
         this.subs = [];
         this.t0 = Date.now();
-        Object.keys(watches).forEach((iface) => ctx.signals.watch(iface, '1', watches[iface], this.log)
-            .then((s) => { this.subs.push(s); this.log.info('signal ' + iface.split('.').pop() + (s.error ? ' error: ' + s.error : ' subscribed')); }));
+        Object.keys(watches).forEach((iface) => {
+            // the getter poll only on the two read-only fields an app asked for (pollMs), nowhere else
+            const poll = this.pollMs && (iface === 'de.bmw.infotainment.vehicle.CDS' || iface === 'de.bmw.infotainment.vehicle.Vehicle2') ? { pollMs: this.pollMs } : undefined;
+            ctx.signals.watch(iface, '1', watches[iface], this.log, poll)
+                .then((s) => { this.subs.push(s); this.log.info('signal ' + iface.split('.').pop() + (s.error ? ' error: ' + s.error : ' subscribed') + (poll ? ', read again every ' + this.pollMs + ' ms' : '')); });
+        });
 
         // demo feed (20 Hz) - also keeps the sim warm so switching is seamless. On a busy or
         // slow CPU the timer fires late; replay every missed 50 ms step (up to 3 s) with its own
@@ -214,6 +225,7 @@ class Car {
     data() {
         const src = this.demoActive ? this.simData : this.live;
         const d = Object.assign({}, src, { demo: this.demoActive });
+        if (!this.demoActive) d.receivedAt = Object.assign({}, this.updatedAt);
         if (d.gear === undefined && !this.demoActive) {
             // a gear from elsewhere (the app's gearSource(), e.g. the engine unit's own on a manual, #209), else the guess
             const g = typeof this.gearSource === 'function' ? this.gearSource() : null;
@@ -229,6 +241,7 @@ class Car {
 
     _emit(d, t) {
         const data = Object.assign({}, d, { demo: this.demoActive });
+        if (!this.demoActive) data.receivedAt = Object.assign({}, this.updatedAt);
         this.listeners.forEach((l) => { try { l.fn(data, t); } catch (e) { this.log.warn('sample: ' + e); } });
     }
 }

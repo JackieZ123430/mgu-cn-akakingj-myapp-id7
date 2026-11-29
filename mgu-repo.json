@@ -2,6 +2,38 @@
   "schema": 1,
   "components": [
     {
+      "id": "active_sound",
+      "kind": "app",
+      "path": "apps/active_sound",
+      "title": "가상 엔진음",
+      "manifest": "app.json",
+      "icon": "icon.png",
+      "build": {
+        "python": "kit/tools/build.py",
+        "args": [
+          "--language",
+          "ko",
+          "{id}"
+        ],
+        "sdk": "oap-sdk",
+        "output": "dist/{id}@{version}.tgz",
+        "network": [
+          "doom"
+        ],
+        "shared": [
+          "kit/runtime",
+          "kit/platform",
+          "kit/localization",
+          "kit/tools/build.py",
+          "kit/tools/pack_data.py",
+          "kit/tools/localize.py",
+          "kit/tools/locale-revisions.json",
+          "kit/tools/oapgen",
+          "oap-sdk"
+        ]
+      }
+    },
+    {
       "id": "ak_water_cup",
       "kind": "app",
       "path": "apps/ak_water_cup",
@@ -575,6 +607,7 @@
       ]
     },
     "exclude": [
+      "active_sound",
       "ak_water_cup",
       "ambient_config",
       "brake_test",
@@ -628,6 +661,26 @@
       "mguHmi": [
         "ID7"
       ]
+    },
+    {
+      "id": "mgu-sound-net",
+      "path": "native/sound-net",
+      "title": "Active Sound Phone Port",
+      "description": "Opens TCP 18885 on the car's Wi-Fi (wlan_bridge) for the Active Sound phone page, only while Active Sound listens (its own firewall rule, removed when it stops)",
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true
+    },
+    {
+      "id": "mgu-sound-pcm",
+      "path": "native/sound-pcm",
+      "title": "Active Sound PCM Output",
+      "description": "Live 48 kHz stereo output for Active Sound into the SmartX endpoint of a free BMW media source that Active Sound connected to the front speakers; started by the app only while sound plays",
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true
     }
   ]
 }

@@ -253,6 +253,189 @@ The figures above are the whole head unit's.	위 수치는 헤드유닛 전체 �
 The memory and processor figures on Overview are the whole head unit's.	개요의 메모리와 프로세서 수치는 헤드유닛 전체 값입니다.
 sample data	샘플 데이터
 board	보드
+# Active Sound (active_sound, from NamelsMissing/mgu-apps): its pages, rows, engines and tuning (ui.js, main.js, engines.js, app.json)
+Active sound design: 21 synthesized engine sounds (inline-6, V8, V10, V12, rotary, boxer, six diesels incl. big rig with engine brake, electric, turbine) that follow the real engine speed and torque. Exhaust pipe model with two banks in stereo; every sound is tunable: pops, bangs, exhaust bass, rasp, resonance, turbo, blow-off, engine brake and more. Plays on the phone (QR code, through CarPlay or Bluetooth) or on the head unit through a free BMW media source.	액티브 사운드 디자인: 실제 엔진 회전수와 토크를 따라가는 합성 엔진 소리 21종(직렬 6기통, V8, V10, V12, 로터리, 박서, 엔진 브레이크가 있는 대형 트럭을 포함한 디젤 6종, 전기, 터빈). 두 뱅크를 스테레오로 낸 배기관 모델, 팝·뱅·배기 저음·거친 소리·울림·터보·블로오프·엔진 브레이크 등 모든 소리를 조절할 수 있습니다. 휴대폰(QR 코드, CarPlay나 블루투스로) 또는 비어 있는 BMW 미디어 소스를 통해 헤드유닛에서 재생합니다.
+Sound on / off	사운드 켜기 / 끄기
+Next engine	다음 엔진
+Previous engine	이전 엔진
+Volume +	볼륨 +
+Volume -	볼륨 -
+Export demo WAV	데모 WAV 내보내기
+Reset tuning of this engine	이 엔진의 튜닝 초기화
+Head unit audio test	헤드유닛 오디오 테스트
+Real redline	실제 레드라인
+Max torque	최대 토크
+Auto (400 Nm)	자동 (400 Nm)
+Demo data (no car)	데모 데이터 (차 없음)
+Show when the car does not answer (silent)	차가 응답하지 않을 때 표시 (소리 없음)
+On, with sound (bench test)	켜짐, 소리 포함 (벤치 테스트)
+Sound	사운드
+Engines	엔진
+Tune	튜닝
+Phone	휴대폰
+Setup	설정
+LOAD	부하
+Sound: on	사운드: 켜짐
+Sound: off	사운드: 꺼짐
+< Prev	< 이전
+Next >	다음 >
+Vol -	볼륨 -
+Vol +	볼륨 +
+Volume	볼륨
+TUNED	튜닝됨
+Tap an engine. It changes on the car and on a linked phone.	엔진을 누르세요. 차와 연결된 휴대폰에서 함께 바뀝니다.
+Reset sound	소리 초기화
+Tuning	튜닝
+100 % = as designed, saved per engine	100 % = 기본값, 엔진마다 저장
+Scan with the phone camera	휴대폰 카메라로 스캔하세요
+Phone server not running	휴대폰 서버가 실행되지 않음
+ENGINE SOUND FROM YOUR PHONE	휴대폰에서 나오는 엔진 소리
+App listens on port	앱이 대기 중인 포트
+Car Wi-Fi port open (mgu-sound-net)	차 Wi-Fi 포트 열림 (mgu-sound-net)
+Port helper	포트 도구
+Port helper mgu-sound-net not running - install it in MGU Store	포트 도구 mgu-sound-net이 실행되지 않음 - MGU Store에서 설치하세요
+Phone connected	휴대폰 연결됨
+Phone on the car Wi-Fi, scan the code, keep the page open	휴대폰을 차 Wi-Fi에 연결하고 코드를 스캔한 뒤 페이지를 열어 두세요
+On the phone: tap START SOUND. CarPlay or Bluetooth audio plays it in the car	휴대폰에서 START SOUND를 누르세요. CarPlay나 블루투스 오디오로 차에서 재생됩니다
+The phone makes the sound itself (same synthesizer). The car only sends rpm and load.	소리는 휴대폰이 직접 만듭니다(같은 합성기). 차는 rpm과 부하만 보냅니다.
+No data for 1.5 s: the phone fades out. Keep the volume moderate.	1.5초 동안 데이터가 없으면 휴대폰 소리가 줄어듭니다. 볼륨은 적당히 두세요.
+Phone + head unit	휴대폰 + 헤드유닛
+Character	소리 성격
+Detailed	자세히
+Subtle (factory ASD)	은은하게 (순정 ASD 느낌)
+Full exhaust sound with crackle and rasp	크래클과 거친 소리까지 있는 전체 배기음
+Low engine orders only, underneath, grows with load	낮은 엔진음만 깔리고, 부하에 따라 커짐
+Sound output	소리 출력
+Head unit via	헤드유닛 출력:
+only while no music plays there	음악이 나오지 않을 때만
+Head unit needs the tool Active Sound PCM Output	헤드유닛 출력에는 Active Sound PCM Output 도구가 필요합니다
+Set in Car profile: Engine's top rpm	차량 프로필에서 설정: 엔진 최고 rpm
+Your engine's top rpm. Auto: diesel 5000, petrol 7000	엔진의 최고 rpm. 자동: 디젤 5000, 가솔린 7000
+Set in Car profile: Torque gauge up to	차량 프로필에서 설정: 토크 게이지 최대
+Full load at this torque. Auto: 400 Nm	이 토크에서 부하 100 %. 자동: 400 Nm
+Demo drive WAV	데모 주행 WAV
+Rendering...	만드는 중...
+Writes active-sound-<engine>.wav to the app data folder	앱 데이터 폴더에 active-sound-<engine>.wav를 저장합니다
+Head unit test	헤드유닛 테스트
+Checking...	확인 중...
+Read only	읽기만 함
+Result below, also in active-sound-hu-report.json	결과는 아래에, active-sound-hu-report.json에도 저장
+Lists BMW media sources, checks which one Active Sound could use	BMW 미디어 소스를 나열하고 Active Sound가 쓸 수 있는 것을 확인합니다
+Load = torque / max torque. Engine off or no fresh rpm for 5 s: silence. Original synthesized sounds, no recordings.	부하 = 토크 / 최대 토크. 시동이 꺼지거나 5초 동안 rpm이 안 오면 소리를 끕니다. 녹음이 아닌 직접 합성한 소리입니다.
+Starting	시작 중
+Head unit audio	헤드유닛 오디오
+Sound on	사운드 켜짐
+Sound off	사운드 꺼짐
+tuning reset	튜닝 초기화됨
+Head-unit output needs the tool Active Sound PCM Output (MGU Store)	헤드유닛 출력에는 Active Sound PCM Output 도구가 필요합니다 (MGU Store)
+Subtle: low engine orders underneath, like a factory ASD	은은하게: 순정 ASD처럼 낮은 엔진음이 깔림
+Detailed: full exhaust sound	자세히: 전체 배기음
+No AudioManager access in this runtime	이 실행 환경에서는 AudioManager에 접근할 수 없음
+endpoint failed	출력 실패
+Usable	사용 가능
+No usable source	쓸 수 있는 소스 없음
+front speakers used by	앞 스피커 사용 중:
+mgu-sound-pcm not installed	mgu-sound-pcm 미설치
+PCM Output tool not installed	PCM Output 도구 미설치
+Front speakers	앞 스피커
+used by	사용 중:
+MediaSink_Front not found	MediaSink_Front 없음
+Available sources	사용 가능한 소스
+Test failed	테스트 실패
+Set in Car profile	차량 프로필에서 설정
+Export failed	내보내기 실패
+Sound on (phone)	사운드 켜짐 (휴대폰)
+Sound off (phone)	사운드 꺼짐 (휴대폰)
+Phone disconnected	휴대폰 연결 끊김
+load from accel.	가속도로 부하 계산
+no torque signal	토크 신호 없음
+Car (DEMO data)	차 (데모 데이터)
+On - following the engine	켜짐 - 엔진을 따라감
+On - silent with demo data	켜짐 - 데모 데이터라 소리 없음
+On - waiting for the engine	켜짐 - 엔진 대기 중
+Not used (output: head unit)	사용 안 함 (출력: 헤드유닛)
+Connected - sound plays on the phone	연결됨 - 휴대폰에서 소리 재생
+Not linked - see PHONE	연결 안 됨 - 휴대폰 탭 참고
+Install tool Active Sound PCM Output	Active Sound PCM Output 도구를 설치하세요
+Not used (output: phone)	사용 안 함 (출력: 휴대폰)
+Playing via	재생 중:
+speakers not confirmed	스피커 출력 미확인
+Waiting for engine speed	엔진 회전수 대기 중
+No vehicle data yet	아직 차량 데이터 없음
+Inline-6 Turbo	직렬 6기통 터보
+V8 Biturbo	V8 바이터보
+V8 Muscle	V8 머슬
+V8 Flat-Plane	V8 플랫 플레인
+V10 Racing	V10 레이싱
+Inline-4 Turbo	직렬 4기통 터보
+Inline-5 Turbo	직렬 5기통 터보
+Flat-6 NA	수평대향 6기통 자연흡기
+Flat-4 Rumble	수평대향 4기통 럼블
+Twin Rotor	트윈 로터
+Formula V6 Hybrid	포뮬러 V6 하이브리드
+Diesel Inline-4	디젤 직렬 4기통
+Diesel Inline-6	디젤 직렬 6기통
+Diesel V6 Biturbo	디젤 V6 바이터보
+Diesel V8 Biturbo	디젤 V8 바이터보
+Straight-Pipe Diesel	직관 디젤
+Big Rig Diesel	대형 트럭 디젤
+V-Twin	V트윈
+EV Pulse	EV 펄스
+Jet Turbine	제트 터빈
+Smooth straight six, single turbo, crisp throttle and a soft whistle.	부드러운 직렬 6기통, 싱글 터보, 날카로운 반응과 부드러운 휘슬.
+Cross-plane V8: deep burble at idle, thunder under load, two turbos.	크로스플레인 V8: 공회전에서 깊은 버블, 부하에서 천둥 같은 소리, 트윈 터보.
+Big-block V8 with a lumpy cam and supercharger whine.	거친 캠과 슈퍼차저 소리가 있는 빅블록 V8.
+High-revving flat-plane V8, hard edged and bright up to 9000 rpm.	9000 rpm까지 날카롭고 밝게 도는 고회전 플랫 플레인 V8.
+Naturally aspirated V10: a howl that climbs to 8700 rpm.	자연흡기 V10: 8700 rpm까지 올라가는 울부짖음.
+Silky V12: layered, smooth and effortless.	매끄러운 V12: 겹겹이 부드럽고 여유로운 소리.
+Punchy four with a big turbo: whistle and blow-off valve.	큰 터보를 단 힘찬 4기통: 휘슬과 블로오프 밸브.
+Five cylinders: the uneven warble of a rally legend.	5기통: 랠리 전설의 고르지 않은 울림.
+Naturally aspirated boxer six, raspy intake, screams to 9000 rpm.	자연흡기 박서 6기통, 거친 흡기음, 9000 rpm까지 비명.
+Boxer four with unequal-length headers: the off-beat rumble.	길이가 다른 헤더의 박서 4기통: 엇박자 럼블.
+Two-rotor rotary: buzzing, high revs, lots of crackle.	2로터 로터리: 윙윙거리는 고회전, 크래클이 많음.
+Race V6 turbo hybrid: 15000 rpm, turbo and e-motor whine.	레이스 V6 터보 하이브리드: 15000 rpm, 터보와 전기모터 소리.
+Everyday turbo diesel four: grainy idle, strong mid-range pull.	일상용 터보 디젤 4기통: 거친 공회전, 중간 회전의 강한 힘.
+Big diesel six: clatter at idle, deep turbo torque.	큰 디젤 6기통: 공회전 노킹음, 깊은 터보 토크.
+Three-litre V6 diesel: smooth, deep and full of torque.	3리터 V6 디젤: 부드럽고 깊고 토크가 가득.
+Big V8 diesel with two turbos: a low, heavy rumble.	트윈 터보 대형 V8 디젤: 낮고 묵직한 럼블.
+Pickup V8 diesel on a straight pipe: loud rasp and a huge turbo.	직관 배기의 픽업 V8 디젤: 큰 거친 소리와 거대한 터보.
+Heavy-truck inline-6: slow, huge, with the engine brake bark.	대형 트럭 직렬 6기통: 느리고 거대하며 엔진 브레이크 소리.
+Big 45-degree V-twin: the off-beat potato rhythm.	큰 45도 V트윈: 엇박자 감자 리듬.
+Electric drive: rising chord that follows road speed.	전기 구동: 차속을 따라 올라가는 화음.
+Gas-turbine spool: rising whine over a rush of air.	가스 터빈 스풀: 바람 소리 위로 올라가는 고음.
+Luxury	럭셔리
+follows speed	차속 따라감
+follows rpm	rpm 따라감
+rotors	로터
+diesel	디젤
+Pops & crackle	팝 & 크래클
+Overrun crackle when you lift off	가속 페달을 뗄 때 나는 크래클
+Bangs	뱅
+Backfires on gear shifts and at the limiter	변속과 리미터에서 나는 백파이어
+Exhaust bass	배기 저음
+Depth and weight of the exhaust	배기음의 깊이와 무게
+Rasp	거친 소리
+Grit and brightness of the exhaust	배기음의 거칠기와 밝기
+Idle lope	공회전 울렁임
+Uneven, lumpy idle	고르지 않은 울렁이는 공회전
+Intake roar	흡기음
+Air rushing in under load	부하가 걸릴 때 빨려 들어가는 공기 소리
+Turbo whistle	터보 휘슬
+Spool whistle (adds a turbo above 100 %)	스풀 휘슬 (100 % 넘으면 터보 추가)
+Blow-off	블로오프
+Pssh when the throttle closes on boost	부스트 중 스로틀이 닫힐 때 나는 칙 소리
+Exhaust resonance	배기 울림
+Ringing and drone of the exhaust pipes	배기관의 울림과 웅웅거림
+Whine	고음 휘잉
+Supercharger / e-motor whine	슈퍼차저 / 전기모터 소리
+Diesel clatter	디젤 노킹음
+Injection knock, strongest at idle	분사 노킹음, 공회전에서 가장 큼
+Engine brake	엔진 브레이크
+Export	내보내기
+Test	테스트
+missing	없음
+BMW media route	BMW 미디어 경로
+Diesel compression brake bark on overrun	감속 중 디젤 압축 브레이크 소리
 # (the original's rows from here)
 M Vitals	M 차량 정보
 Redline	레드라인
