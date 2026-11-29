@@ -1,4 +1,5 @@
 'use strict';
+// (myapp-id7: assert.rejects is given a function, as Node 8.16.2 on the head unit and in the node8 job wants)
 // Active Sound 0.3.1: engine profiles, per-sound tuning, exhaust pipes + stereo banks, vehicle model, synthesizer, car mapping, head-unit player, WAV export,
 // phone server + page, firewall helper. PC only, no car.
 const assert = require('assert');
@@ -305,7 +306,7 @@ function fakeAm(opts) {
     assert.ok(!am.calls.includes('connect') && !am.calls.includes('disconnect'), 'discover never connects');
     // busy front speakers (music): refuse, never touch the foreign connection
     am = fakeAm({ frontBusy: true });
-    await assert.rejects(new HuRoute(am.signals, { wait: async () => {} }).acquire(() => true, async () => {}), /busy/);
+    await assert.rejects(() => new HuRoute(am.signals, { wait: async () => {} }).acquire(() => true, async () => {}), /busy/);
     assert.ok(!am.calls.includes('connect') && am.links.length === 1);
     // free: connect, then release exactly our own connection
     am = fakeAm();
@@ -316,7 +317,7 @@ function fakeAm(opts) {
     assert.strictEqual(am.links.length, 0); assert.strictEqual(route.owner, null);
     // no candidate present
     am = fakeAm({ sources: ['CarPlayMedia', 'TunerMedia'] });
-    await assert.rejects(new HuRoute(am.signals, { wait: async () => {} }).acquire(() => true, async () => {}), /No free BMW media source/);
+    await assert.rejects(() => new HuRoute(am.signals, { wait: async () => {} }).acquire(() => true, async () => {}), /No free BMW media source/);
     // live player over the route: helper gets the endpoint, stop releases the route
     am = fakeAm();
     const spawned = [];
