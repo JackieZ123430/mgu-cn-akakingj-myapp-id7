@@ -1,7 +1,7 @@
 {
   "id": "warmup",
   "title": "Warm-Up",
-  "version": "1.12.10",
+  "version": "1.12.11",
   "description": "Oil and coolant warm-up calculator (time to ready), ready for harder driving, safe rev limit, turbo cool-down, a cold start counter, and each drive summed up, compared and before / after a change",
   "vendor": "custom",
   "loggingId": "OA9A",
@@ -90,7 +90,7 @@
       "kind": "canvas",
       "title": "Warm-Up",
       "buttons": [
-        ["BTN_PREV", "Previous"],
+        ["BTN_PREV_DRIVE", "Previous"],
         ["BTN_NEXT", "Next"],
         ["BTN_VIEW", "Drives view"],
         ["BTN_MARK", "Mark a change"],
