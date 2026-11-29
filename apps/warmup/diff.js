@@ -18,6 +18,9 @@
 const SIDE = 10;
 const isNum = (x) => typeof x === 'number' && isFinite(x);
 const DEG = '°C';
+// Korean word order for the sentence put together here ("정비 정보 후 오일이 4 °C 더 낮음"); the kit is not there in the PC tests
+let lang = () => 'en', tr = (x) => x;
+try { const i18n = require('./kit/i18n'); lang = i18n.getLanguage; tr = i18n.t; } catch (e) { /* PC tests: English */ }
 
 /* [key, name, unit, value of a drive, decimals, better: +1 more is better, -1 less is better, 0 neither, short name]
    Average speed, time per 10 km and the most power mostly follow the traffic and the right foot, not the part that
@@ -88,6 +91,7 @@ const fmt = (v, d) => (v > 0 ? '+' : '') + v.toFixed(d);
 
 function sentence(r, label) {
     const after = label ? ' after ' + label : '';
+    if (r.unit === DEG && lang() === 'ko') return (label ? label + ' 후 ' : '') + tr(r.short) + ' ' + Math.abs(r.change).toFixed(0) + ' ' + DEG + ' ' + (r.change < 0 ? '더 낮음' : '더 높음');
     if (r.unit === DEG) return r.short + ' runs ' + Math.abs(r.change).toFixed(0) + ' ' + DEG + ' ' + (r.change < 0 ? 'cooler' : 'warmer') + after;
     if (isNum(r.pct) && Math.abs(r.pct) < 1000) return r.name + ' ' + fmt(r.pct, 0) + ' %' + after;
     return r.name + ' ' + fmt(r.change, r.d) + (r.unit ? ' ' + r.unit : '') + after;

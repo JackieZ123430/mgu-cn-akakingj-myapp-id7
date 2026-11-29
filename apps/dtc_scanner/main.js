@@ -40,7 +40,7 @@ const { withAlpha } = require('./kit/canvas');
 const G = require('./kit/gauges');
 const { fitText } = require('./kit/text-layout');
 const { diagnosticText } = require('./diagnostic-text');
-const { t: translateUI, plural } = require('./kit/i18n');
+const { t: translateUI, plural, getLanguage } = require('./kit/i18n');
 const { Diag, parseDtcReply, statusInfo, hex, NRC } = require('./kit/diag');
 const DEMO = require('./demo');
 const CTX = require('./context');
@@ -856,7 +856,7 @@ mgu.run({
                     const y = 148 + i * 38, col = u.avg > 1000 ? t.crit : u.avg > 250 ? t.warn : GO;
                     const nm = fit(cv, ecuName(u.addr), 19, u.pending ? 190 : 270);
                     cv.text(nm, 48, y + 6, 19, t.text);
-                    if (u.pending) cv.text(u.pending + 'x wait', 56 + cv.textWidth(nm, 19), y + 6, 15, t.warn);
+                    if (u.pending) cv.text(getLanguage() === 'ko' ? '대기 ' + u.pending + '회' : u.pending + 'x wait', 56 + cv.textWidth(nm, 19), y + 6, 15, t.warn);
                     cv.roundRect(x0, y - 8, bw, 14, 7, t.track);
                     cv.roundRect(x0, y - 8, Math.max(10, bw * u.avg / mx), 14, 7, col);
                     cv.fillRect(Math.round(x0 + bw * u.max / mx) - 1, y - 12, 3, 22, withAlpha(t.text, 0.7));

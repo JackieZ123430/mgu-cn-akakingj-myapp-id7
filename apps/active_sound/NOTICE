@@ -24,6 +24,8 @@ Changes in akakingj/myapp-id7 (0.5.0):
 - Korean text in kit/runtime/locales/ko.tsv. The phone page (web-page.js) is still English.
 - ui.js (0.5.1): the iDrive 7 skin for the page's own drawing as the kit's panels and lists - no cards, a fine divider,
   flat framed tiles, the selected engine in the focus gradient, regular weight in normal case, square corners.
+- app.json / main.js (0.5.2): a Settings button (the header's last tab where the kit runs the screen): 0.5.0-0.5.1 had
+  none, so their settings could not be opened; Max torque's values labelled in Nm and kgm.
 
 qr_vendor.js: QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT License
 (https://github.com/kazuhikoarase/qrcode-generator):

@@ -271,7 +271,8 @@ mgu.run({
         // the page draws all of these itself: keep them out of BMW's button bar where the kit runs the
         // screen (otherwise the bar covers the page's bottom row); they stay for the other render paths
         if (typeof ctx.hideButton === 'function') {
-            ['BTN_TOGGLE', 'BTN_NEXT', 'BTN_PREV', 'BTN_VOLUP', 'BTN_VOLDN', 'BTN_PAGE', 'BTN_EXPORT', 'BTN_TUNE_RESET', 'BTN_HU_TEST'].forEach((id) => ctx.hideButton(id));
+            // (myapp-id7 0.5.2: Settings too - the kit then shows it as the header's last tab; 0.5.x had no Settings at all)
+            ['BTN_TOGGLE', 'BTN_NEXT', 'BTN_PREV', 'BTN_VOLUP', 'BTN_VOLDN', 'BTN_PAGE', 'BTN_EXPORT', 'BTN_TUNE_RESET', 'BTN_HU_TEST', 'BTN_SETTINGS'].forEach((id) => ctx.hideButton(id));
         }
 
         let lastDraw = 0;

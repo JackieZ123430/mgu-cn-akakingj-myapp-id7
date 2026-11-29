@@ -17,6 +17,12 @@
 const mgu = require('./kit/mgu');
 const G = require('./kit/gauges');
 const S = require('./sysinfo');
+// Korean word order for the figures put together here (as System Monitor 1.1.1): "29.0 GB 남음", "13.0 GB / 252 GB",
+// "켜진 지 3시간 5분"; English unchanged
+const { getLanguage } = require('./kit/i18n');
+const KO = () => getLanguage() === 'ko';
+const freeText = (v) => (KO() ? v + ' 남음' : v + ' free');
+const ofText = (part, whole) => (KO() ? part + ' / ' + whole : part + ' of ' + whole);
 
 const W = 1600, H = 520;
 const PAGES = ['disks', 'apps'];
@@ -144,9 +150,9 @@ mgu.run({
                 if (r === appFs) nx += G.pill(cv, t, nx, y + 2, 78, 28, 'APPS', { size: 16 }) + 10;
                 if (r.ro) G.pill(cv, t, nx, y + 2, 120, 28, 'READ-ONLY', { size: 16, color: 'dim' });
                 // free on the right, used / size under it
-                cv.text(sz(r.avail) + ' free', 1060, y + 24, 24, r.ro ? t.dim : t.text, { align: 'right', font: 'bold' });
-                cv.text(sz(r.used) + ' of ' + sz(r.size) + '  ·  ' + p.toFixed(0) + '%', 1060, y + 52, 18, t.dim, { align: 'right' });
-                const extra = [r.type, r.dev.length < 40 ? r.dev : '', r.alsoAt.length ? 'also at ' + r.alsoAt.length + ' other path' + (r.alsoAt.length > 1 ? 's' : '') : ''].filter(Boolean).join('  ·  ');
+                cv.text(freeText(sz(r.avail)), 1060, y + 24, 24, r.ro ? t.dim : t.text, { align: 'right', font: 'bold' });
+                cv.text(ofText(sz(r.used), sz(r.size)) + '  ·  ' + p.toFixed(0) + '%', 1060, y + 52, 18, t.dim, { align: 'right' });
+                const extra = [r.type, r.dev.length < 40 ? r.dev : '', r.alsoAt.length ? (KO() ? '다른 경로 ' + r.alsoAt.length + '곳에도 있음' : 'also at ' + r.alsoAt.length + ' other path' + (r.alsoAt.length > 1 ? 's' : '')) : ''].filter(Boolean).join('  ·  ');
                 cv.text(fit(cv, extra, 18, 560, 'label'), 48, y + 52, 18, t.dim);
                 bar(cv, t, 48, y + 62, 1012, 6, p / 100, c);
             });
@@ -164,7 +170,7 @@ mgu.run({
                 const vw = cv.text(n, x + 24, G.TOP + 150, 96, p >= 90 ? t.crit : t.text, { font: 'num' });
                 cv.text(u, x + 34 + vw, G.TOP + 150, 30, t.dim);
                 bar(cv, t, x + 24, G.TOP + 170, w - 48, 10, p / 100, fullCol(t, p, false));
-                cv.text('of ' + sz(appFs.size) + '  ·  ' + p.toFixed(0) + '% used  ·  ' + appFs.mount, x + 24, G.TOP + th - 16, 20, t.dim);
+                cv.text((KO() ? '전체 ' + sz(appFs.size) + '  ·  ' + p.toFixed(0) + '% 사용' : 'of ' + sz(appFs.size) + '  ·  ' + p.toFixed(0) + '% used') + '  ·  ' + appFs.mount, x + 24, G.TOP + th - 16, 20, t.dim);
             } else cv.text(disks.t ? 'not found (' + ROOT + ')' : 'Reading...', x + 24, G.TOP + 120, 22, t.dim);
 
             const my = G.TOP + th + gap;
@@ -172,10 +178,11 @@ mgu.run({
             if (mem) {
                 const [n, u] = size(mem.avail), p = pct(mem.used, mem.total);
                 const vw = cv.text(n, x + 24, my + 150, 96, p >= 90 ? t.crit : t.text, { font: 'num' });
-                cv.text(u + ' free', x + 34 + vw, my + 150, 30, t.dim);
+                cv.text(freeText(u), x + 34 + vw, my + 150, 30, t.dim);
                 bar(cv, t, x + 24, my + 170, w - 48, 10, p / 100, fullCol(t, p, false));
-                const upTxt = G.isNum(up) ? '  ·  up ' + (up >= 86400 ? Math.floor(up / 86400) + 'd ' : '') + Math.floor(up % 86400 / 3600) + 'h ' + Math.floor(up % 3600 / 60) + 'm' : '';
-                cv.text('used ' + sz(mem.used) + ' of ' + sz(mem.total) + upTxt, x + 24, my + th - 16, 20, t.dim);
+                const upTxt = !G.isNum(up) ? '' : KO() ? '  ·  켜진 지 ' + (up >= 86400 ? Math.floor(up / 86400) + '일 ' : '') + Math.floor(up % 86400 / 3600) + '시간 ' + Math.floor(up % 3600 / 60) + '분'
+                    : '  ·  up ' + (up >= 86400 ? Math.floor(up / 86400) + 'd ' : '') + Math.floor(up % 86400 / 3600) + 'h ' + Math.floor(up % 3600 / 60) + 'm';
+                cv.text((KO() ? '사용 ' : 'used ') + ofText(sz(mem.used), sz(mem.total)) + upTxt, x + 24, my + th - 16, 20, t.dim);
             } else cv.text('not available', x + 24, my + 120, 22, t.dim);
         }
 

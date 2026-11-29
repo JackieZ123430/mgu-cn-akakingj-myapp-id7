@@ -18,6 +18,10 @@
  */
 const G = require('./kit/gauges');
 const { withAlpha } = require('./kit/canvas');
+// Korean word order for the speed threshold and the live figures put together here ("30 km/h 이상", "현재 0.85 g")
+const { getLanguage } = require('./kit/i18n');
+const KO = () => getLanguage() === 'ko';
+const nowText = (v) => (KO() ? '현재 ' : 'now ') + v;
 
 const GO = '#2fd27a';
 const KIND = { brake: 'HARD STOP', power: 'FULL POWER', sport: 'SPORT STRETCH', mark: 'SAVED BY HAND' };
@@ -26,7 +30,7 @@ const isMph = (s) => !!(s && s.mph);
 const spd = (s, kmh) => (typeof kmh === 'number' && isFinite(kmh) && isMph(s) ? kmh / MPH : kmh);
 const unit = (s) => (isMph(s) ? 'mph' : 'km/h');
 /* above 30 km/h (recorder.js BRAKE_KMH), in the unit chosen */
-const above = (s) => 'above ' + Math.round(spd(s, 30)) + ' ' + unit(s);
+const above = (s) => (KO() ? Math.round(spd(s, 30)) + ' ' + unit(s) + ' 이상' : 'above ' + Math.round(spd(s, 30)) + ' ' + unit(s));
 const WHY = {
     brake: (s) => 'You braked harder than the hard stop setting for 0.2 s, ' + above(s) + '.',
     power: () => 'The engine gave 85 % of the most power it has shown, for a second.',
@@ -133,10 +137,10 @@ function live(cv, t, s) {
     const braking = isNum(v.gLong) ? Math.max(0, -v.gLong) : null;
     const on = s.on !== false;
     row(0, 'You brake hard', on && !!set.get('bbBrake'), 'harder than ' + brakeG.toFixed(1) + ' g for 0.2 s, ' + above(s),
-        isNum(braking) ? braking / brakeG : undefined, isNum(braking) ? 'now ' + braking.toFixed(2) + ' g' : 'now --', t.crit);
+        isNum(braking) ? braking / brakeG : undefined, nowText(isNum(braking) ? braking.toFixed(2) + ' g' : '--'), t.crit);
     const learned = peak >= 60 && s.powerStable !== false;
     row(1, 'Full power', on && !!set.get('bbPower'), learned ? '85 % of ' + Math.round(peak) + ' kW, for a second' : 'learns your car\'s power first',
-        isNum(kw) && learned ? kw / (0.85 * peak) : undefined, isNum(kw) ? 'now ' + Math.round(Math.max(0, kw)) + ' kW' : 'now --', t.warn);
+        isNum(kw) && learned ? kw / (0.85 * peak) : undefined, nowText(isNum(kw) ? Math.round(Math.max(0, kw)) + ' kW' : '--'), t.warn);
     row(2, 'Sport mode', on && !!set.get('bbSport'), 'the whole stretch, while Sport is on', null);
     cv.text(v.mode === 'sport' ? 'Sport is on now' : 'not in Sport now', 1556, rowY[2] + 50, 17, v.mode === 'sport' ? t.accent : t.text, { align: 'right' });
     row(3, 'You press the button', on, 'Save last 60 s: any time, for anything', null);

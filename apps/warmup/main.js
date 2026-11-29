@@ -30,7 +30,8 @@ const Car = require('./kit/car');
 const Engine = require('./kit/engine');
 const { ColdStarts, COLD_C } = require('./coldstarts');
 const { Gearbox } = require('./gearbox');
-const { plural } = require('./kit/i18n');
+const { plural, getLanguage } = require('./kit/i18n');
+const KO = () => getLanguage() === 'ko';
 // the minutes' unit, drawn on its own: a plural row ("min|min") so a catalog can tell it from "min" = minimum (ko: 분, not 최소)
 const MIN = () => plural(2, 'min', 'min');
 const { DriveLog } = require('./kit/drivelog');
@@ -377,7 +378,7 @@ mgu.run({
                 const gentleNow = G.isNum(d.rpm) && d.rpm < GENTLE_RPM;
                 // the oil warm-up stays visible as one line
                 const eo = eta('oil', d.oil, warm, d);
-                const line = eo.state === 'ready' ? 'Oil warm' : eo.state === 'warming' ? 'Oil ready in ~' + Math.max(1, Math.round(eo.min)) + ' min'
+                const line = eo.state === 'ready' ? 'Oil warm' : eo.state === 'warming' ? (KO() ? '오일 예열까지 약 ' + Math.max(1, Math.round(eo.min)) + '분' : 'Oil ready in ~' + Math.max(1, Math.round(eo.min)) + ' min')
                     : eo.state === 'off' ? 'Engine off - oil not warming' : eo.state === 'stalled' ? 'Oil not warming' : '';
                 cv.text(line, 952, 170, 24, eo.state === 'ready' ? GO : t.dim, { font: 'bold' });
                 cv.text('COOL-DOWN LEFT', 952, 210, 22, t.dim, { font: 'bold', spacing: 1.5 });
@@ -460,7 +461,7 @@ mgu.run({
         }
         function readyText(d) {
             const e = eta('oil', d.oil, settings.get('warmOil'), d);
-            return e.state === 'ready' ? 'oil warm' : e.state === 'warming' ? 'ready in ~' + Math.max(1, Math.round(e.min)) + ' min'
+            return e.state === 'ready' ? 'oil warm' : e.state === 'warming' ? (KO() ? '예열까지 약 ' + Math.max(1, Math.round(e.min)) + '분' : 'ready in ~' + Math.max(1, Math.round(e.min)) + ' min')
                 : e.state === 'off' ? 'engine off' : e.state === 'stalled' ? 'not warming' : '';
         }
         function widgetCells(inst) {

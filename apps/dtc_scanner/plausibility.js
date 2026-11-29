@@ -141,7 +141,7 @@ class Sanity {
         // temps
         if (!isNum(v.oil) || !isNum(v.coolant)) this._set('temps', 'NO DATA', 'Waiting for oil and coolant', t);
         else if (t < this.tempOddUntil) this._set('temps', 'ODD', this.tempWhy, t);
-        else if (this.warmMs >= WARM_MS && v.coolant >= WARM_C && v.oil < v.coolant - 25) this._set('temps', 'ODD', 'Oil ' + Math.round(v.oil) + ' C is ' + Math.round(v.coolant - v.oil) + ' C below the coolant after ' + Math.round(this.warmMs / 60000) + ' min with the coolant warm', t);
+        else if (this.warmMs >= WARM_MS && v.coolant >= WARM_C && v.oil < v.coolant - 25) this._set('temps', 'ODD', 'Engine oil ' + Math.round(v.oil) + ' C is ' + Math.round(v.coolant - v.oil) + ' C below the coolant after ' + Math.round(this.warmMs / 60000) + ' min with the coolant warm', t);
         else this._set('temps', 'OK', this.warmMs < WARM_MS || v.coolant < WARM_C ? 'Warming up: compared after 10 min with the coolant at 80 C or more (' + Math.round(this.warmMs / 60000) + ' so far)' : 'Oil ' + Math.round(v.oil) + ' C, coolant ' + Math.round(v.coolant) + ' C', t);
 
         // g against speed change, 2 s windows

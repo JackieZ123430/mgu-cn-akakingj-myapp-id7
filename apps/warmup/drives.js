@@ -19,6 +19,9 @@
 const G = require('./kit/gauges');
 const { withAlpha } = require('./kit/canvas');
 const D = require('./diff');
+// Korean word order for the figures put together here ("18:10 - 18:51", "12번 주행 289 km", "표시 2 / 2")
+const { getLanguage } = require('./kit/i18n');
+const KO = () => getLanguage() === 'ko';
 
 const VIEWS = ['Drive', 'List', 'Compare', 'Before / After'];
 const GO = '#2fd27a', BAD = '#ff5a4f', GEAR_HOT = 125, Y0 = 104;
@@ -104,7 +107,7 @@ function drive(cv, t, s) {
         cv.text('Each drive shows up here with its numbers, its speed over time and its temperatures.', 48, Y0 + 96, 19, t.dim);
         return;
     }
-    cv.text((d.live ? 'NOW: ' : '') + day(d.start) + '  ' + hm(d.start) + ' to ' + (d.live ? 'now' : hm(d.end)), 1576, 82, 20, d.live ? GO : t.text, { align: 'right', font: 'bold' });
+    cv.text((d.live ? 'NOW: ' : '') + day(d.start) + '  ' + hm(d.start) + (KO() ? ' - ' : ' to ') + (d.live ? 'now' : hm(d.end)), 1576, 82, 20, d.live ? GO : t.text, { align: 'right', font: 'bold' });
     const tw = 250, gap = 10.4, moving = isNum(d.moving) && d.secs ? Math.round(100 * d.moving / d.secs) : null;
     [
         ['DISTANCE', d.km, 'km', 'odometer; short drives: speed added up', 1],
@@ -156,7 +159,7 @@ function list(cv, t, s) {
         cv.roundRect(x, Y0 + 300 - h, bw / shown.length - 4, h, 3, d === l[s.sel] ? t.accent : withAlpha(t.accent, 0.4));
     });
     const tot = shown.reduce((a, d) => a + (d.km || 0), 0);
-    cv.text(Math.round(tot) + ' km in ' + shown.length + ' drives', bx, Y0 + 326, 15, t.text);
+    cv.text(KO() ? shown.length + '번 주행 ' + Math.round(tot) + ' km' : Math.round(tot) + ' km in ' + shown.length + ' drives', bx, Y0 + 326, 15, t.text);
     cv.text(s.csv ? 'CSV: drives.csv in the app\'s data folder' : 'A CSV of each drive: Settings', 48, Y0 + p.h - 20, 16, t.dim);
     cv.text('Previous / Next choose a drive', 1576, Y0 + p.h - 20, 16, t.dim, { align: 'right' });
 }
@@ -240,9 +243,9 @@ function beforeAfter(cv, t, s) {
     }
     const sd = D.sides(s.list.filter((d) => !d.live && d.summed), marks, k, s.kind || 'all'), rs = D.rows(sd.before, sd.after), hl = D.headline(rs, mk.label);
     const head = G.panel(cv, t, 24, Y0, 1552, 84, null);
-    const kmTxt = isNum(mk.odo) ? ', at ' + String(Math.round(mk.odo)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' km' : '';
+    const kmTxt = isNum(mk.odo) ? (KO() ? ', 주행거리 ' : ', at ') + String(Math.round(mk.odo)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' km' : '';
     cv.text('Before and after: ' + mk.label + ', marked ' + day(mk.at) + ' ' + hm(mk.at) + kmTxt, 48, Y0 + 30, 20, t.text, { font: 'bold' });
-    cv.text((s.armed ? 'Press Mark a change again to mark it now  |  ' : '') + 'Mark ' + (k + 1) + ' of ' + marks.length + ': Previous / Next', head.x + head.w - 24, Y0 + 30, 15, s.armed ? t.warn : t.dim, { align: 'right' });
+    cv.text((s.armed ? 'Press Mark a change again to mark it now  |  ' : '') + (KO() ? '표시 ' + (k + 1) + ' / ' + marks.length + ': 이전 / 다음' : 'Mark ' + (k + 1) + ' of ' + marks.length + ': Previous / Next'), head.x + head.w - 24, Y0 + 30, 15, s.armed ? t.warn : t.dim, { align: 'right' });
     const col = (st) => (st === 'better' ? GO : st === 'worse' ? BAD : st === 'changed' ? t.accent : t.dim);
     if (!sd.after.length || !sd.before.length) {
         cv.text(!sd.before.length ? 'No ' + KIND_WORDS[sd.kind] + ' before this mark to compare with.'
@@ -278,7 +281,7 @@ function beforeAfter(cv, t, s) {
         if (isNum(r.pct)) { const x1 = X(r.pct); cv.roundRect(Math.min(cx, x1), mid - 5, Math.max(4, Math.abs(x1 - cx)), 10, 4, r.state === 'same' ? withAlpha(t.dim, 0.7) : col(r.state)); }
         const word = r.state === 'none' ? 'not recorded on both sides' : r.state === 'same' ? 'within normal variation'
             : (isNum(r.pct) && Math.abs(r.pct) < 1000 ? (r.pct > 0 ? '+' : '') + Math.round(r.pct) + ' %' : (r.change > 0 ? '+' : '') + r.change.toFixed(r.d))
-              + (r.state === 'better' ? '  better' : r.state === 'worse' ? '  worse' : '  changed');
+              + (KO() ? (r.state === 'better' ? '  좋아짐' : r.state === 'worse' ? '  나빠짐' : '  달라짐') : r.state === 'better' ? '  better' : r.state === 'worse' ? '  worse' : '  changed');
         cv.text(word, 1552, y + 14, 15, r.state === 'same' || r.state === 'none' ? t.dim : col(r.state), { align: 'right', font: r.state === 'same' || r.state === 'none' ? 'label' : 'bold' });
     });
 }

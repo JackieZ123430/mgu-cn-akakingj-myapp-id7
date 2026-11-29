@@ -16,6 +16,10 @@
 const G = require('./kit/gauges');
 const { withAlpha } = require('./kit/canvas');
 const { byMode, byBand, BANDS } = require('./kickdown');
+// Korean word order for the kickdown and cold-vs-hot figures put together here ("평균 370 ms", "2단 유지", "3단 진입");
+// the mode names go through the catalog (tr); English unchanged
+const { t: tr, getLanguage } = require('./kit/i18n');
+const KO = () => getLanguage() === 'ko';
 
 const GEAR_COL = ['#ff5a5a', '#ffa23a', '#ffd84a', '#2fd27a', '#3ac8ff', '#7d8bff', '#c06bff', '#ff6fb5', '#ffffff', '#aaaaaa'];
 const gc = (g) => GEAR_COL[(g - 1) % GEAR_COL.length];
@@ -99,7 +103,7 @@ function pullPage(cv, t, s) {
 /* ---------- Kickdown ---------- */
 const MODE_NAME = { sport: 'Sport', comfort: 'Comfort', eco: 'Eco Pro', hybrid: 'Hybrid', other: 'Mode not sent' };
 const MODE_COL = { sport: '#ff5a5a', comfort: '#3ac8ff', eco: '#2fd27a', hybrid: '#c06bff', other: '#aaaaaa' };
-const gearsOf = (k) => (k.kind === 'held' ? 'held ' + k.from : k.from + ' > ' + k.to);
+const gearsOf = (k) => (k.kind === 'held' ? (KO() ? k.from + '단 유지' : 'held ' + k.from) : k.from + ' > ' + k.to);
 
 function kickPage(cv, t, s) {
     const kicks = s.kicks || [], modes = byMode(kicks), est = kicks.some((k) => k.est);
@@ -112,11 +116,14 @@ function kickPage(cv, t, s) {
     } else {
         const done = modes.filter((m) => isNum(m.avgMs));
         const fast = done.slice().sort((a, b) => a.avgMs - b.avgMs);
-        const line = fast.length > 1 ? MODE_NAME[fast[0].mode] + ' drops a gear in ' + fast[0].avgMs + ' ms on average, ' + MODE_NAME[fast[fast.length - 1].mode] + ' in ' + fast[fast.length - 1].avgMs + ' ms.'
-            : fast.length ? MODE_NAME[fast[0].mode] + ': ' + fast[0].avgMs + ' ms from the kick to the lower gear.' : 'Every kickdown so far kept its gear.';
+        const mn = (m) => (KO() ? tr(MODE_NAME[m]) : MODE_NAME[m]);
+        const line = fast.length > 1 ? (KO() ? mn(fast[0].mode) + ' 기어 내림 평균 ' + fast[0].avgMs + ' ms, ' + mn(fast[fast.length - 1].mode) + ' ' + fast[fast.length - 1].avgMs + ' ms.'
+            : MODE_NAME[fast[0].mode] + ' drops a gear in ' + fast[0].avgMs + ' ms on average, ' + MODE_NAME[fast[fast.length - 1].mode] + ' in ' + fast[fast.length - 1].avgMs + ' ms.')
+            : fast.length ? (KO() ? mn(fast[0].mode) + ': 킥에서 낮은 기어까지 ' + fast[0].avgMs + ' ms.' : MODE_NAME[fast[0].mode] + ': ' + fast[0].avgMs + ' ms from the kick to the lower gear.') : 'Every kickdown so far kept its gear.';
         cv.text(line, 48, 126, 20, t.text, { font: 'bold' });
         const held = kicks.filter((k) => k.kind === 'held').length;
-        cv.text(kicks.length + ' kickdowns, ' + held + ' held the gear' + (est ? '. Timed from the jump in engine torque: an estimate' : ''), 48, 150, 16, est ? t.warn : t.dim);
+        cv.text(KO() ? '킥다운 ' + kicks.length + '회, 기어 유지 ' + held + '회' + (est ? '. 엔진 토크가 뛴 순간부터 잰 추정값' : '')
+            : kicks.length + ' kickdowns, ' + held + ' held the gear' + (est ? '. Timed from the jump in engine torque: an estimate' : ''), 48, 150, 16, est ? t.warn : t.dim);
         // average and best per mode
         const n = modes.length, ymax = Math.max(400, Math.ceil(Math.max.apply(null, done.map((m) => m.avgMs).concat([0])) / 100) * 100 + 100);
         const c = G.chart(cv, t, 40, 166, 728, 180, { padTop: 22, xMin: 0, xMax: n, xStep: n, xFmt: () => '', yMin: 0, yMax: ymax, series: [] });
@@ -131,18 +138,19 @@ function kickPage(cv, t, s) {
                 cv.text(ms10(v), x0 + bw / 2, y0 - 6, 15, t.text, { align: 'center', font: 'num' });
             });
             cv.text(MODE_NAME[m.mode], cx, c.py + c.ph + 20, 17, t.text, { align: 'center', font: 'bold' });
-            if (m.held) cv.text(m.held + 'x held', cx, c.py + c.ph + 40, 14, t.warn, { align: 'center' });
+            if (m.held) cv.text(KO() ? '유지 ' + m.held + '회' : m.held + 'x held', cx, c.py + c.ph + 40, 14, t.warn, { align: 'center' });
         });
         cv.text('full: average   faded: best (fastest 10 %)', 768, 190, 14, t.dim, { align: 'right' });
         // the newest downshift as a timeline: the kick, rpm starts to rise, the lower gear
         const k = kicks.find((x) => x.kind === 'down' && isNum(x.doneMs));
         if (k) {
             const x0 = 64, w = 680, y = 448, full = Math.max(600, Math.ceil(k.doneMs / 200) * 200 + 200), X = (ms) => x0 + w * ms / full;
-            cv.text('NEWEST: ' + (MODE_NAME[k.mode] || '').toUpperCase() + ', ' + gearsOf(k) + ' AT ' + k.kmh + ' KM/H', 48, 410, 14, t.dim, { font: 'bold', spacing: 1.5 });
+            cv.text(KO() ? '최근: ' + tr(MODE_NAME[k.mode] || '') + ', ' + gearsOf(k) + ', ' + k.kmh + ' km/h'
+                : 'NEWEST: ' + (MODE_NAME[k.mode] || '').toUpperCase() + ', ' + gearsOf(k) + ' AT ' + k.kmh + ' KM/H', 48, 410, 14, t.dim, { font: 'bold', spacing: 1.5 });
             cv.roundRect(x0, y - 6, w, 12, 6, withAlpha(t.track, 0.7));
             if (isNum(k.startMs)) cv.roundRect(x0, y - 6, X(k.startMs) - x0, 12, 6, withAlpha(t.warn, 0.7));
             cv.roundRect(isNum(k.startMs) ? X(k.startMs) : x0, y - 6, X(k.doneMs) - (isNum(k.startMs) ? X(k.startMs) : x0), 12, 6, MODE_COL[k.mode] || t.accent);
-            [[0, 'kick'], [k.startMs, 'revs start rising'], [k.doneMs, 'in gear ' + k.to + ': ' + ms10(k.doneMs) + ' ms']].forEach(([ms, l], i) => {
+            [[0, KO() ? '킥' : 'kick'], [k.startMs, 'revs start rising'], [k.doneMs, KO() ? k.to + '단 진입: ' + ms10(k.doneMs) + ' ms' : 'in gear ' + k.to + ': ' + ms10(k.doneMs) + ' ms']].forEach(([ms, l], i) => {
                 if (!isNum(ms)) return;
                 cv.fillRect(X(ms) - 1, y - 14, 3, 28, t.text);
                 cv.text(l, X(ms), y + 34, 15, i === 2 ? t.text : t.dim, { align: i === 0 ? 'left' : i === 2 ? 'right' : 'center' });
@@ -195,7 +203,8 @@ function coldPage(cv, t, s) {
         [[u, 'up', BAND_COL[b[0]], 0], [k, 'kickdown', withAlpha(BAND_COL[b[0]], 0.5), 22]].forEach(([v, l, col, dy]) => {
             const w = isNum(v.avgMs) ? Math.max(6, 250 * v.avgMs / top) : 0;
             if (w) cv.roundRect(1180, y + 4 + dy, w, 16, 4, col);
-            cv.text(isNum(v.avgMs) ? ms10(v.avgMs) + ' ms ' + l + ' (' + v.n + ')' : l + ': none', 1180 + w + 8, y + 17 + dy, 14, isNum(v.avgMs) ? t.text : t.dim);
+            const ln = KO() ? (l === 'up' ? '업시프트' : '킥다운') : l;
+            cv.text(isNum(v.avgMs) ? ms10(v.avgMs) + ' ms ' + ln + ' (' + v.n + ')' : ln + (KO() ? ': 없음' : ': none'), 1180 + w + 8, y + 17 + dy, 14, isNum(v.avgMs) ? t.text : t.dim);
         });
     });
 }

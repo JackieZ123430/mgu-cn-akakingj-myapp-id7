@@ -155,6 +155,9 @@ jobs:
         with:
           node-version: '8.16.2'
       - run: node --version
+      # every app's and the kit's JavaScript parses on the car's Node (?. / ?? / catch {} / class fields fail here)
+      - run: for f in $(git ls-files 'apps/*.js' 'kit/runtime/*.js' 'native/*.js'); do node --check "$f" || exit 1; done
+      - run: node kit/tools/test_active_sound.js
       - run: node kit/tools/test_car_gear.js
       - run: node kit/tools/test_dtc_idle.js
       - run: node kit/tools/test_faults_plausibility.js

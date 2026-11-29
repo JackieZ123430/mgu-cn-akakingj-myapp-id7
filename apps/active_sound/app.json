@@ -2,7 +2,7 @@
   "id": "active_sound",
   "title": "Active Sound",
   "description": "Active sound design: 21 synthesized engine sounds (inline-6, V8, V10, V12, rotary, boxer, six diesels incl. big rig with engine brake, electric, turbine) that follow the real engine speed and torque. Exhaust pipe model with two banks in stereo; every sound is tunable: pops, bangs, exhaust bass, rasp, resonance, turbo, blow-off, engine brake and more. Plays on the phone (QR code, through CarPlay or Bluetooth) or on the head unit through a free BMW media source.",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "vendor": "custom",
   "loggingId": "OASD",
   "iconGlyph": "ASD",
@@ -46,7 +46,8 @@
         ["BTN_PAGE", "Next page"],
         ["BTN_EXPORT", "Export demo WAV"],
         ["BTN_TUNE_RESET", "Reset tuning of this engine"],
-        ["BTN_HU_TEST", "Head unit audio test"]
+        ["BTN_HU_TEST", "Head unit audio test"],
+        ["BTN_SETTINGS", "Settings"]
       ]
     }
   ],
@@ -59,7 +60,7 @@
      "options": [["auto", "Auto (from the car)"], ["diesel", "Diesel"], ["petrol", "Petrol"]]},
     {"key": "redline", "profile": "redline", "label": "Real redline", "type": "number", "unit": "rpm", "default": 0, "labels": {"0": "Auto"},
      "steps": [0, 4000, 4500, 5000, 5500, 5800, 6000, 6200, 6500, 6800, 7000, 7200, 7500, 7800, 8000, 8500, 9000]},
-    {"key": "maxTorque", "profile": "torqueMax", "label": "Max torque", "type": "number", "unit": "Nm", "default": 0, "labels": {"0": "Auto (400 Nm)"},
+    {"key": "maxTorque", "profile": "torqueMax", "label": "Max torque", "type": "number", "unit": "Nm", "default": 0, "labels": {"0": "Auto (400 Nm)", "196.1323": "196 Nm (20 kgm)", "294.1984": "294 Nm (30 kgm)", "392.2645": "392 Nm (40 kgm)", "490.3307": "490 Nm (50 kgm)", "588.3968": "588 Nm (60 kgm)", "686.463": "686 Nm (70 kgm)", "784.5291": "785 Nm (80 kgm)", "882.5952": "883 Nm (90 kgm)", "980.6614": "981 Nm (100 kgm)"},
      "steps": [0, 196.1323, 294.1984, 392.2645, 490.3307, 588.3968, 686.463, 784.5291, 882.5952, 980.6614]},
     {"key": "demo", "label": "Demo data (no car)", "type": "choice", "default": "auto",
      "options": [["auto", "Show when the car does not answer (silent)"], ["on", "On, with sound (bench test)"], ["off", "Off"]]},

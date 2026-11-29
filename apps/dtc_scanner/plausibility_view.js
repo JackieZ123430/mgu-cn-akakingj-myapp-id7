@@ -12,6 +12,7 @@
 const G = require('./kit/gauges');
 const { withAlpha } = require('./kit/canvas');
 const { IDS, NAMES } = require('./plausibility');
+const { t: tr } = require('./kit/i18n');
 
 const GO = '#2fd27a';
 const isNum = (v) => typeof v === 'number' && isFinite(v);
@@ -19,20 +20,22 @@ const two = (n) => (n < 10 ? '0' : '') + n;
 const clock = (ms) => { const d = new Date(ms); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); };
 const stateColor = (t, st) => (st === 'OK' ? GO : st === 'ODD' ? t.warn : st === 'LATE' ? t.crit : t.dim);
 
-/* Words cut into lines that fit w px (at most n lines, the last one ends with "..." when cut). */
+/* Words cut into lines that fit w px (at most n lines, the last one ends with "..." when cut). The text is translated
+ * whole first (a Korean catalog row is for the whole sentence: cut into English lines first, no line found its row and
+ * each came out half translated word by word); the callers draw the lines as they are (literal). */
 function wrap(cv, s, size, w, n) {
-    const words = String(s || '').split(' '), out = [];
+    const words = String(tr(String(s || ''))).split(' '), out = [];
     let line = '';
     for (const word of words) {
         const next = line ? line + ' ' + word : word;
-        if (cv.textWidth(next, size) <= w) { line = next; continue; }
+        if (cv.textWidth(next, size, { literal: true }) <= w) { line = next; continue; }
         out.push(line); line = word;
         if (out.length === n) break;
     }
     if (out.length < n && line) out.push(line);
     if (out.length === n && words.join(' ') !== out.join(' ')) {
         let last = out[n - 1];
-        while (last.length > 1 && cv.textWidth(last + '...', size) > w) last = last.slice(0, -1);
+        while (last.length > 1 && cv.textWidth(last + '...', size, { literal: true }) > w) last = last.slice(0, -1);
         out[n - 1] = last + '...';
     }
     return out;
@@ -43,7 +46,7 @@ function card(cv, t, x, y, w, h, id, c, chart) {
     G.panel(cv, t, x, y, w, h, NAMES[id]);
     const col = stateColor(t, c.state);
     G.pill(cv, t, x + w - 132, y + 14, 112, 28, c.state, { color: col, size: 15 });
-    wrap(cv, c.reason, 16, w - 40, 2).forEach((l, i) => cv.text(l, x + 20, y + 64 + i * 19, 16, i === 0 && c.state !== 'OK' ? col : t.dim));
+    wrap(cv, c.reason, 16, w - 40, 2).forEach((l, i) => cv.text(l, x + 20, y + 64 + i * 19, 16, i === 0 && c.state !== 'OK' ? col : t.dim, { literal: true }));
     chart(x + 12, y + 92, w - 28, h - 98);
 }
 
@@ -135,7 +138,7 @@ function historyPage(cv, t, s, o) {
         cv.text(clock(e.t), 48, y, 18, t.text);
         G.pill(cv, t, 150, y - 18, 84, 24, e.state, { color: stateColor(t, e.state), size: 13 });
         cv.text(NAMES[e.id], 254, y, 18, t.text, { font: 'bold' });
-        cv.text(wrap(cv, e.reason, 16, 1050, 1)[0], 500, y, 16, t.dim);
+        cv.text(wrap(cv, e.reason, 16, 1050, 1)[0], 500, y, 16, t.dim, { literal: true });
     });
 }
 
@@ -151,7 +154,7 @@ function helpPage(cv, t, s) {
         cv.circle(70, y - 8, 20, withAlpha(t.accent2, 0.3));
         cv.text(String(i + 1), 70, y, 22, t.text, { align: 'center', font: 'bold' });
         cv.text(r[0], 108, y, 23, t.text, { font: 'bold' });
-        wrap(cv, r[1], 18, 1420, 2).forEach((l, k) => cv.text(l, 108, y + 28 + k * 22, 18, t.dim));
+        wrap(cv, r[1], 18, 1420, 2).forEach((l, k) => cv.text(l, 108, y + 28 + k * 22, 18, t.dim, { literal: true }));
     });
     cv.text('Read only: it uses what the car sends the head unit anyway and asks nothing of any control unit. Settings > Plausibility checks turns it off.', 48, 496, 17, t.dim);
 }

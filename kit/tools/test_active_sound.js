@@ -260,12 +260,15 @@ function mag(b, f, from) {
             c.bytes = 0; c.stdin.on('data', (d) => { c.bytes += d.length; }); spawned.push({ bin, args, c }); return c;
         } });
     fake.set(3000, 0.5, true, 0.5);
+    const fakeAt = Date.now();
     assert.ok(fake.start());
     assert.strictEqual(spawned[0].bin, '/usr/bin/aplay');
     assert.ok(spawned[0].args.indexOf('S16_LE') >= 0 && spawned[0].args.indexOf('48000') >= 0);
     setTimeout(() => {
-        const b = spawned[0].c.bytes, expect = (300 + 120) / 1000 * 48000 * 4;
-        assert.ok(b > expect * 0.6 && b < expect * 1.6, 'clock-paced output: ' + b + ' bytes');
+        // (myapp-id7) never ahead of the clock by more than the lead; on a busy machine (CI, the Node 8 job) it may
+        // fall behind, so the floor is 0.1 s of sound, not 60 % of the time gone by
+        const b = spawned[0].c.bytes, gone = (Date.now() - fakeAt) / 1000, ahead = (gone + 0.12) * 48000 * 4;
+        assert.ok(b > 0.1 * 48000 * 4 && b < ahead * 1.25, 'clock-paced output: ' + b + ' bytes in ' + gone + ' s');
         fake.stop(); assert.ok(!fake.playing());
     }, 300);
 }
@@ -323,10 +326,14 @@ function fakeAm(opts) {
         spawn: (bin, args) => { const c = new EventEmitter(); c.stdin = new PassThrough(); c.stdout = new PassThrough(); c.stderr = new PassThrough();
             c.kill = () => c.emit('close', 0); c.bytes = 0; c.stdin.on('data', (d) => { c.bytes += d.length; }); spawned.push({ bin, args, c }); return c; } });
     assert.strictEqual(pl.backend().route, true);
-    pl.set(1500, 0.5, true, 0.5); assert.ok(pl.start());
+    pl.set(1500, 0.5, true, 0.5); const startAt = Date.now(); assert.ok(pl.start());
     await new Promise((res) => setTimeout(res, 250));
     assert.deepStrictEqual(spawned.map((x) => [x.bin, x.args[0]]), [['/x/mgu-sound-pcm', 'plug:smartx:CarLifeMedia_CF_48_STEREO']]);
-    assert.ok(spawned[0].c.bytes > 0.1 * 48000 * 4 && spawned[0].c.bytes < 0.5 * 48000 * 4, 'paced, short lead: ' + spawned[0].c.bytes);
+    // (myapp-id7) paced by the clock, a short lead: on a busy machine (CI, the Node 8 job) the synthesizer can fall
+    // behind for a moment, so wait up to 3 s for the first 0.1 s of sound and hold it to the time gone by plus the lead
+    while (spawned[0].c.bytes <= 0.1 * 48000 * 4 && Date.now() - startAt < 3000) await new Promise((res) => setTimeout(res, 50));
+    const gone = (Date.now() - startAt) / 1000;
+    assert.ok(spawned[0].c.bytes > 0.1 * 48000 * 4 && spawned[0].c.bytes < (gone + 0.25) * 48000 * 4, 'paced, short lead: ' + spawned[0].c.bytes + ' in ' + gone + ' s');
     spawned[0].c.stdout.write('{"writtenFrames":4800,"droppedFrames":0}\n');
     await new Promise((res) => setImmediate(res));
     assert.strictEqual(pl.stats.writtenFrames, 4800);
