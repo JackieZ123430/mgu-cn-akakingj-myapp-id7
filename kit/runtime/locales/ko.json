@@ -3017,6 +3017,8 @@
   "Which AK cluster comes up at every start: its Show on the cluster is turned on, and it keeps the cluster from the other": "시동할 때마다 계기판에 띄울 AK 클러스터 앱: 그 앱의 계기판에 표시가 켜지고, 다른 앱보다 먼저 계기판을 씁니다",
   "Speed limit sign": "제한속도 표지판",
   "The AK clusters' speed limit sign (the last limit the car read), with the signs the front camera reads beside it": "AK 클러스터 앱의 제한속도 표지판(차가 마지막으로 읽은 제한속도)과 그 옆에 앞 카메라가 읽은 표지판",
+  "Road signs": "도로 표지판",
+  "The warning signs the front camera reads (and no passing, a speed bump ahead) on the AK clusters and the HUD; the speed camera has its own": "AK 계기판 앱과 HUD에 전방 카메라가 읽은 경고 표지판(앞지르기 금지, 앞의 과속방지턱 포함)을 표시합니다. 과속카메라는 따로 설정합니다",
   "No stopping signs": "주정차 금지 표지판",
   "No stopping signs among the AK clusters' and the HUD's signs: in town the camera reads one every half minute or so": "AK 클러스터 앱과 HUD 표지판에 주정차 금지 표지 표시: 시내에서는 30초쯤마다 읽힙니다",
   "AK Cluster Layouts": "AK Cluster Layouts",
