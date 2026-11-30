@@ -126,7 +126,13 @@ AK Cluster ID8의 속도 표지판, AK HUD Info의 과속카메라 · 도로 표
 - 앱이 신호를 받는 방법: 차에 설치될 때 차의 목록에 맞춰 만들어지는 `kit/survey-signals.json`(app.json `survey`)을 데모가
   자기 목록(`demo/catalog.json`: 데모가 보내는 것만)으로 같은 방식(앱 kit의 `survey_fit.js`)으로 만듭니다. 그리고 모든 앱의
   신호 함수에 이 이벤트들을 붙입니다(`preload.js`: `kit/mgu`의 `run`).
-- BMW 순정 길 안내의 과속카메라 이벤트(경로 안내 중에만 오는 것)는 보내지 않습니다. 과속카메라는 공공데이터 쪽입니다.
+- **길 안내 경로의 과속카메라** (1.19.0): 끔 · 고정식 · 이동식 · 구간 단속. BMW 순정 길 안내가 경로 중에 보내는 것처럼
+  `Guidance`의 `guidanceState`(ACTIVE)와 `conclusiveDart`(그 maneuver가 `speedCamera` / `speedSectionCamera`:
+  `formattedDistance`, `speedCameraInfo.cameraIcon`, `isInsideEvent`, `averageSpeed`)를 1초에 한 번 보냅니다.
+  - 카메라는 900 m 앞에서 시작해 차 속도로 가까워지고, 지나가면 4초 쉬었다가 반복합니다.
+  - 구간 단속은 시작 카메라까지 온 뒤 구간 안(1.5 km)에서 남은 길이와 지금까지의 평균 속도를 보냅니다.
+  - 이동식은 실차처럼 아이콘 이름(mobile)으로만 구분됩니다.
+  - AK HUD Info는 경로 카메라를 공공데이터보다 먼저 쓰고, `camera.json`으로 계기판 앱들에 나눕니다. 끄면 길 안내 종료(INACTIVE)를 보냅니다.
 
 ## HUD와 계기판 경고등 (1.12.0)
 

@@ -40,10 +40,12 @@ const TYPES = SIGNS.map((s) => s[0]);
 const SIDES = { right: { y: -5.5, pos: 'right' }, overhead: { y: -1.5, pos: 'overhead' }, left: { y: 6.5, pos: 'left' }, side: { y: -24, pos: 'right' } };
 const XS = [30, 60, 100];
 const DRIVES = ['off', 'cam', 'section', 'child', 'bump', 'light'];
-const DEFAULT = () => ({ side: 'right', x: 60, auto: false, drive: 'off' });
+const ROUTES = ['off', 'fixed', 'mobile', 'section'];
+const DEFAULT = () => ({ side: 'right', x: 60, auto: false, drive: 'off', route: 'off' });
 function clean(s) {
     const d = DEFAULT(), o = s && typeof s === 'object' ? s : {};
-    return { side: SIDES[o.side] ? o.side : d.side, x: XS.indexOf(o.x) >= 0 ? o.x : d.x, auto: o.auto === true, drive: DRIVES.indexOf(o.drive) >= 0 ? o.drive : d.drive };
+    return { side: SIDES[o.side] ? o.side : d.side, x: XS.indexOf(o.x) >= 0 ? o.x : d.x, auto: o.auto === true, drive: DRIVES.indexOf(o.drive) >= 0 ? o.drive : d.drive,
+        route: ROUTES.indexOf(o.route) >= 0 ? o.route : d.route };
 }
 /** One sign as the event carries it. */
 function signOf(type, side, x) {
@@ -165,4 +167,44 @@ function makeDrive(infoDir, log) {
     return { set, step, info, bumpSign, ahead, kind: () => kind };
 }
 
-module.exports = { SIGNS, TYPES, SIDES, XS, DRIVES, DEFAULT, clean, signEvent, signsEvent, MAX_TOGETHER, AUTO_MS, AUTO_SIGNS, makeDrive, NAMES };
+/* ---------------- (1.19.0) BMW's own route's speed cameras ----------------
+   As BMW's navigation gives them while a route runs (AK HUD Info's nav.js: Guidance.conclusiveDart, its maneuver the
+   union's speedCamera or speedSectionCamera - formattedDistance, speedCameraInfo.cameraIcon, isInsideEvent,
+   averageSpeed - and guidanceState ACTIVE): one camera 900 m ahead, nearer with the car's speed; a section's start, then
+   inside it its length left and the average so far; passed, a pause, again. Fixed or mobile: only by the icon's name, as
+   on the car (road_signs.js cameraKind: a url saying mobile). Info takes the route's before the public list's. */
+const ROUTE_NAMES = { fixed: '고정식 단속 (경로)', mobile: '이동식 단속 (경로)', section: '구간 단속 (경로)' };
+const ROUTE_AHEAD_M = 900, ROUTE_SECTION_M = 1500, ROUTE_PAUSE_MS = 4000, ROUTE_SEND_MS = 1000;
+function makeRoute() {
+    let kind = 'off', m = 0, inside = false, done = 0, insideMs = 0, pauseUntil = 0, sentAt = 0, wasOn = false;
+    const icon = (k) => ({ cameraIcon: { id: 'demo_' + k, url: 'demo/route_camera_' + (k === 'mobile' ? 'mobile' : k) + '.png' } });
+    const dist = (x) => ({ distance: String(Math.max(0, Math.round(x / 10) * 10)), unit: 'METER' });
+    function set(k) { kind = ROUTES.indexOf(k) >= 0 ? k : 'off'; m = ROUTE_AHEAD_M; inside = false; done = 0; insideMs = 0; pauseUntil = 0; sentAt = 0; }
+    /** Moved on (dt s, km/h): { state, dart } when one is due (once a second; off: once, the route ended), else null. */
+    function step(dt, kmh, now) {
+        if (kind === 'off') { if (!wasOn) return null; wasOn = false; return { state: 'INACTIVE', dart: {} }; }
+        wasOn = true;
+        if (pauseUntil) { if (now < pauseUntil) return now - sentAt >= ROUTE_SEND_MS ? (sentAt = now, { state: 'ACTIVE', dart: {} }) : null; set(kind); }
+        const v = Math.max(0, kmh || 0) / 3.6 * dt;
+        if (!inside) { m -= v; if (m <= 0) { if (kind === 'section') { inside = true; m = 0; } else pauseUntil = now + ROUTE_PAUSE_MS; } }
+        else { done += v; insideMs += dt * 1000; if (done >= ROUTE_SECTION_M) pauseUntil = now + ROUTE_PAUSE_MS; }
+        if (now - sentAt < ROUTE_SEND_MS) return null;
+        sentAt = now;
+        if (pauseUntil) return { state: 'ACTIVE', dart: {} };
+        const body = kind === 'section'
+            ? { formattedDistance: dist(inside ? ROUTE_SECTION_M - done : m), speedCameraInfo: icon('section'), isInsideEvent: inside,
+                averageSpeed: inside && insideMs > 0 ? Math.round(done / (insideMs / 1000) * 3.6) : 0 }
+            : { formattedDistance: dist(m), speedCameraInfo: icon(kind), isInsideEvent: false };
+        return { state: 'ACTIVE', dart: { maneuver: { [kind === 'section' ? 'speedSectionCamera' : 'speedCamera']: body } } };
+    }
+    /** For the page: the kind, how far, inside a section its length left and the average. */
+    function info() {
+        if (kind === 'off') return { kind };
+        return { kind, name: ROUTE_NAMES[kind], state: pauseUntil ? 'pause' : inside ? 'inside' : 'ahead', m: Math.round(Math.max(0, m) / 10) * 10,
+            left: inside ? Math.round(Math.max(0, ROUTE_SECTION_M - done) / 10) * 10 : null,
+            avg: inside && insideMs > 0 ? Math.round(done / (insideMs / 1000) * 3.6) : null };
+    }
+    return { set, step, info, kind: () => kind };
+}
+
+module.exports = { ROUTES, makeRoute, SIGNS, TYPES, SIDES, XS, DRIVES, DEFAULT, clean, signEvent, signsEvent, MAX_TOGETHER, AUTO_MS, AUTO_SIGNS, makeDrive, NAMES };

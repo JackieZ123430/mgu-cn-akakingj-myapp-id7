@@ -34,7 +34,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.18.0';
+const DEMO_VERSION = '1.19.0';
 const A = path.resolve(__dirname, '..');                       // this repository (akakingj/myapp-id7)
 const WEB = path.join(__dirname, 'web');
 const GFX = path.join(A, 'kit', 'emu', 'web', 'gfx');            // the car's draw engine as WebAssembly (GPL-3.0-or-later)
@@ -1027,6 +1027,8 @@ Veh.extra.road = ROAD.clean(Veh.extra.road);          // (1.17.0: the road's sig
 const INFO_DIR = B ? path.join(B, 'apps', 'akakingj_cluster_info') : null;
 const Drive = ROAD.makeDrive(INFO_DIR && fs.existsSync(path.join(INFO_DIR, 'speed_cams.js')) ? INFO_DIR : null, (s) => appLog('info', s));
 const Road = { signAt: 0, autoI: 0, last: null };
+const Route = ROAD.makeRoute();          // (1.19.0) BMW's own route's speed cameras (Guidance.conclusiveDart)
+Route.set(Veh.extra.road.route);
 const signName = (type) => (ROAD.SIGNS.find((s) => s[0] === type) || [type, type])[1];
 function sendSign(type, side, x) {
     if (Array.isArray(type)) { sendSigns(type.map((ty) => ({ type: ty, side, x }))); return; }
@@ -1052,6 +1054,8 @@ function roadOp(m) {
         const why = Drive.set(m.v);
         r.drive = why ? 'off' : m.v;
         if (why) appLog('warn', 'demo: public list drive: ' + why);
+    } else if (m.op === 'route' && ROAD.ROUTES.indexOf(m.v) >= 0) {
+        r.route = m.v; Route.set(m.v);
     } else if (m.op === 'view') {
         // AK Cluster Layouts' KO 1 (its warning signs beside the speed limit), the no stopping signs on; AK HUD Info's distances
         [['layout', 'ko1'], ['show', 'on'], ['sliSign', 'on'], ['noStoppingSigns', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
@@ -1071,6 +1075,8 @@ function roadStep(dt, now) {
         const [type, side] = ROAD.AUTO_SIGNS[Road.autoI++ % ROAD.AUTO_SIGNS.length];
         sendSign(type, side, r.x);
     }
+    const g = Route.step(dt, Veh.v.speed, now);
+    if (g) children().forEach((c) => { try { c.send({ t: 'guide', g }); } catch (e) { /* gone */ } });
     const fix = Drive.step(dt, Veh.v.speed, now);
     if (fix) children().forEach((c) => { try { c.send({ t: 'pos', p: fix }); } catch (e) { /* gone */ } });
     if (Drive.bumpSign()) sendSign('DS_ONE_BUMP', 'right', 60);
@@ -1149,7 +1155,7 @@ function vehOut() {
     return o;
 }
 const vehMsg = () => ({ t: 'veh', mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
-    road: Object.assign({ drive: Drive.info(), last: Road.last && Date.now() - Road.last.at < 10000 ? Road.last : null, info: !!INFO_DIR }) });
+    road: Object.assign({ drive: Drive.info(), route: Route.info(), last: Road.last && Date.now() - Road.last.at < 10000 ? Road.last : null, info: !!INFO_DIR }) });
 const children = () => [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).filter((c) => c && c.connected);
 /** the car's own signals, as kit/tools/hu-stub.js feeds them (its "manual" signals: raw values, 20 a second): the apps
  *  see a live car, not their demo drive (the setting "demo" goes to Auto there) */

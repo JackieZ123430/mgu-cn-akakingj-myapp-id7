@@ -63,7 +63,7 @@ const IND = { off: ['BLINKEN_AUS', 'BLINKEN_AUS'], left: ['DAUER_BLINKEN_LINKS_E
     right: ['DAUER_BLINKEN_RECHTS_EIN', 'DAUERBLINKEN_RECHTS'], both: ['BEIDSEITIGES_BLINKEN_EIN', 'WARNBLINKEN_MANUELL'] };
 const huFeed = () => { const h = emitters.find((e) => typeof e.feed === 'function'); return h ? h.feed : null; };
 process.on('message', (m) => {
-    if (m && (m.t === 'roadSign' || m.t === 'pos')) { roadMsg(m); return; }
+    if (m && (m.t === 'roadSign' || m.t === 'pos' || m.t === 'guide')) { roadMsg(m); return; }
     if (!m || m.t !== 'veh') return;
     VEH = m.v; vehAt = Date.now();
     const feed = huFeed();
@@ -127,6 +127,7 @@ function adasSignals(feed, w) {
    handlers of the same name: an app that takes the event as a field). Only the modules wrapped below see it. */
 const CAM_IF = 'de.bmw.environmentalmodel.SignRecognitionFrontCamera', CAM_EV = 'TrafficSignRecognitionFrontCamera';
 const POS_IF = 'de.bmw.infotainment.navigation.positioning.Positioning';
+const GUIDE_IF = 'de.bmw.infotainment.navigation.guiding.Guidance';
 // ((1.17.0) the camera's signs and the car's position too: AK HUD Info reads them only with a proxy)
 const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, 'de.bmw.dass.TrafficSignRecognition', CAM_IF, POS_IF];
 const BUS = {};
@@ -170,6 +171,11 @@ function roadMsg(m) {
     const feed = huFeed();
     try {
         if (m.t === 'roadSign') fire(CAM_IF, CAM_EV, m.v, feed);
+        // ((1.19.0) BMW's route's speed camera: its guidance active, the camera as its conclusive dart)
+        else if (m.t === 'guide' && feed && m.g) {
+            feed(GUIDE_IF, 'guidanceState', m.g.state);
+            feed(GUIDE_IF, 'conclusiveDart', m.g.dart);
+        }
         else if (feed && m.p) feed(POS_IF, 'currentLocation', { latitude: m.p.lat, longitude: m.p.lon, coordinatesValid: true, heading: m.p.heading, fixType: 3 });
     } catch (e) { /* an app without them */ }
 }

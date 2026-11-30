@@ -29,6 +29,7 @@ export function makeRoad({ $, el, send, seg, segSync }) {
   seg($('#roadXSeg'), XS, (v) => send({ t: 'road', op: 'x', v }));
   seg($('#roadAutoSeg'), [[false, '끔'], [true, '켬 (8초마다)']], (v) => send({ t: 'road', op: 'auto', v }));
   seg($('#roadDriveSeg'), DRIVES, (v) => send({ t: 'road', op: 'drive', v }));
+  seg($('#roadRouteSeg'), [['off', '끔'], ['fixed', '고정식'], ['mobile', '이동식'], ['section', '구간 단속']], (v) => send({ t: 'road', op: 'route', v }));
   const pickShow = () => {
     $('#roadSigns').querySelectorAll('button').forEach((b) => b.classList.toggle('on', multi && pick.some((p) => p.type === b.title)));
     $('#roadPick').textContent = !multi ? '' : pick.length ? pick.map((p) => NAME[p.type] + ' (' + SIDE_KO[p.side] + ' ' + p.x + ' m)').join(' + ')
@@ -56,7 +57,11 @@ export function makeRoad({ $, el, send, seg, segSync }) {
       const s = (extra && extra.road) || {};
       side = s.side || 'right'; x = s.x || 60;
       segSync($('#roadSideSeg'), side); segSync($('#roadXSeg'), x);
-      segSync($('#roadAutoSeg'), s.auto === true); segSync($('#roadDriveSeg'), s.drive || 'off');
+      segSync($('#roadAutoSeg'), s.auto === true); segSync($('#roadDriveSeg'), s.drive || 'off'); segSync($('#roadRouteSeg'), s.route || 'off');
+      const rc = r && r.route;
+      $('#roadRoute').textContent = !rc || rc.kind === 'off' ? '' : rc.name + ' · ' + (rc.state === 'pause' ? '지나옴, 다시 준비'
+        : rc.state === 'inside' ? '구간 안 · 남은 ' + rc.left + ' m · 평균 ' + (rc.avg || 0) + ' km/h' : rc.m + ' m 앞')
+        + (!(speed > 3) ? ' · 차가 서 있어 거리가 그대로입니다' : '');
       const last = r && r.last;
       const one = (l) => l.name + ' · ' + SIDE_KO[l.side] + ' · ' + l.x + ' m 앞' + (l.side === 'side' ? ' (옆길: 앱이 빼야 정상)' : '');
       $('#roadLast').textContent = !last ? '' : last.list ? '방금 함께: ' + last.list.map(one).join(' + ') : '방금: ' + one(last);
