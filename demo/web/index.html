@@ -197,6 +197,19 @@
   </section>
 
   <section>
+    <h2>도로 · 표지판 <span class="sub">카메라 표지판 · 공공데이터</span></h2>
+    <div class="dim" style="font-size:11px">누르면 차가 그 표지판을 지나는 것처럼 전방 카메라 신호를 한 번 보냅니다. 계기판(Layouts KO 1 · KO 2, ID8)과 HUD(AK HUD Info)가 받습니다.</div>
+    <div class="lbl">표지판 위치</div><div class="seg2" id="roadSideSeg"></div>
+    <div class="lbl">앞으로 거리</div><div class="seg2" id="roadXSeg"></div>
+    <div class="btns" id="roadSigns"></div>
+    <div class="lbl"><span id="roadLast" class="dim" style="font-size:11px"></span></div>
+    <div class="lbl">자동 순환 <span class="dim" style="font-size:11px">방지턱 · 횡단보도 · 옆길 진입금지 · 주정차 금지(정차 때만) …</span></div><div class="seg2" id="roadAutoSeg"></div>
+    <div class="lbl">공공데이터 주행 <span class="dim" style="font-size:11px">목록의 한 곳을 600 m 앞에서 지나갑니다 (차 속도로, 반복)</span></div><div class="seg2" id="roadDriveSeg"></div>
+    <div class="lbl"><span id="roadDrive" class="dim" style="font-size:11px"></span></div>
+    <div class="row"><button id="roadView" title="AK Cluster Layouts: 레이아웃 KO 1, 속도 표지판 · 주정차 금지 표지판 켬 / AK HUD Info: 과속카메라 · 도로 표지판 · 신호등 · 거리 켬">계기판 KO 1 + HUD 거리 표시</button></div>
+  </section>
+
+  <section>
     <h2>앱 <span id="status" class="pill">대기</span></h2>
     <div class="row"><span id="appname" class="dim">앱을 고르세요</span><span id="version" class="dim"></span></div>
     <div class="row">

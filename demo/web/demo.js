@@ -6,6 +6,7 @@ import { makeCockpit } from './cockpit.js';
 import { makeLights } from './lights.js';
 import { makeHud } from './hud.js';
 import { makeAdas } from './adas.js';
+import { makeRoad } from './road.js';
 const W = 1920, H = 720;
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs, ...kids) => {
@@ -231,7 +232,7 @@ stage.addEventListener('wheel', (e) => {
 const TILT = { ArrowUp: 'N', ArrowRight: 'E', ArrowDown: 'S', ArrowLeft: 'W' };
 /** the controller, whoever uses it (the mouse wheel, the keys, the drawn one): the app picker has it while it shows
  * (the app is not on screen; BACK and HOME leave it there), the app otherwise; the drawn controller shows each move */
-let Cockpit = null, Lights = null, Hud = null, Adas = null;
+let Cockpit = null, Lights = null, Hud = null, Adas = null, Road = null;
 const Ctl = {
   turn(n) { if (Cockpit) Cockpit.turn(n); if (S.closed) pickMove(n); else send({ t: 'ccu', turn: n }); },
   press(on) { if (Cockpit) Cockpit.press(on); if (S.closed) { if (on) pickOpen(P.focus); } else send({ t: 'ccu', press: on }); },
@@ -439,6 +440,7 @@ Car.update = (m) => {
   Car.phase = m.phase; Car.kind = m.kind || 'petrol'; Car.kindFrom = m.kindFrom;
   syncCar();
   if (Adas) Adas.update(Car.extra, m.adas);
+  if (Road) Road.update(Car.extra, m.road, Car.v && Car.v.speed);
 };
 function syncCar() {
   segSync($('#vehmode'), Car.mode);
@@ -1048,6 +1050,7 @@ Cockpit = makeCockpit({ $, el, ctl: Ctl, manualSet, send, car: Car });
 Lights = makeLights({ $, el, send, car: Car });
 Hud = makeHud({ $ });
 Adas = makeAdas({ $, el, send, seg, segSync });
+Road = makeRoad({ $, el, send, seg, segSync });
 buildCar();
 layout();
 connect();

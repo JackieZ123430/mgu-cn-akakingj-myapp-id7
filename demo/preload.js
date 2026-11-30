@@ -63,6 +63,7 @@ const IND = { off: ['BLINKEN_AUS', 'BLINKEN_AUS'], left: ['DAUER_BLINKEN_LINKS_E
     right: ['DAUER_BLINKEN_RECHTS_EIN', 'DAUERBLINKEN_RECHTS'], both: ['BEIDSEITIGES_BLINKEN_EIN', 'WARNBLINKEN_MANUELL'] };
 const huFeed = () => { const h = emitters.find((e) => typeof e.feed === 'function'); return h ? h.feed : null; };
 process.on('message', (m) => {
+    if (m && (m.t === 'roadSign' || m.t === 'pos')) { roadMsg(m); return; }
     if (!m || m.t !== 'veh') return;
     VEH = m.v; vehAt = Date.now();
     const feed = huFeed();
@@ -114,8 +115,9 @@ function adasSignals(feed, w) {
         statusMovement: MOVE[o.move] || MOVE.same, drivingTubeMapping: TUBE[o.tube] || 'OBJECT_NOT_IN_A_LANE', modeLateral: CUT[o.cut] || 'NO_LATERAL_MOVEMENT' })) });
     fire(OBJ_IF, 'ObjectPosition', { objectPositionInfo: seen.map((o) => ({ positionX: Math.round(o.z * 100) / 100, positionY: Math.round(-o.lat * 100) / 100, objectPositionInfoInvalidFlags: 254 })) });
     const c = on ? COLOUR[w.light] : undefined;
+    // ((1.17.0) the public list's light drive: a light with no distance of its own, x 255 - AK HUD Info takes the list's)
     fire(TL_IF, 'RecognitionTrafficLightCamera', c === undefined ? { trafficLightID: 63, trafficLightColor: 15, trafficLightArrow: 0, trafficLightStatus: 0 }
-        : { trafficLightID: 4, trafficLightColor: c, trafficLightArrow: 0, trafficLightStatus: 0, trafficLightPositionX: 60, trafficLightPositionY: 150, trafficLightPositionZ: 45, qualityRecognitionTrafficLight: 6 });
+        : { trafficLightID: 4, trafficLightColor: c, trafficLightArrow: 0, trafficLightStatus: 0, trafficLightPositionX: w.lightNoX ? 255 : 60, trafficLightPositionY: 150, trafficLightPositionZ: 45, qualityRecognitionTrafficLight: 6 });
     feed(GAP_IF, 'DataFrontVehicle', { frontVehicleObjectID: on && w.lead ? w.lead : 255 });
 }
 
@@ -123,7 +125,10 @@ function adasSignals(feed, w) {
    kit/tools/hu-stub.js's signals stub hands an app no proxy and no events; for the front camera's and the speed limit
    sign's services an app gets a stand-in proxy here, and fire() calls the handlers of its events (and the stub's field
    handlers of the same name: an app that takes the event as a field). Only the modules wrapped below see it. */
-const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, 'de.bmw.dass.TrafficSignRecognition'];
+const CAM_IF = 'de.bmw.environmentalmodel.SignRecognitionFrontCamera', CAM_EV = 'TrafficSignRecognitionFrontCamera';
+const POS_IF = 'de.bmw.infotainment.navigation.positioning.Positioning';
+// ((1.17.0) the camera's signs and the car's position too: AK HUD Info reads them only with a proxy)
+const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, 'de.bmw.dass.TrafficSignRecognition', CAM_IF, POS_IF];
 const BUS = {};
 const wrappedSignals = new WeakMap();
 function fire(iface, ev, value, feedFn) {
@@ -156,7 +161,17 @@ function eventSignals(sig) {
         },
     });
     wrappedSignals.set(sig, w);
+    wrappedSignals.set(w, w);          // (wrapped once: an app's ctx wrapped again gets the same)
     return w;
+}
+/* (1.17.0) the road (demo/road.js): a sign the camera passed (its one event), the car's position (Positioning
+   currentLocation, degrees, once a second: kept nowhere here, handed on as it comes) */
+function roadMsg(m) {
+    const feed = huFeed();
+    try {
+        if (m.t === 'roadSign') fire(CAM_IF, CAM_EV, m.v, feed);
+        else if (feed && m.p) feed(POS_IF, 'currentLocation', { latitude: m.p.lat, longitude: m.p.lon, coordinatesValid: true, heading: m.p.heading, fixType: 3 });
+    } catch (e) { /* an app without them */ }
 }
 /** an app's ctx with the signals above (the rest of it as it is, read through) */
 const ctxOf = (ctx) => (ctx && typeof ctx === 'object' && ctx.signals ? new Proxy(ctx, { get: (t, k) => (k === 'signals' ? eventSignals(t.signals) : t[k]) }) : ctx);
@@ -375,7 +390,7 @@ function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 const swapped = new WeakMap();
 function swap(mod, make) { if (!swapped.has(mod)) swapped.set(mod, make(mod)); return swapped.get(mod); }
 const load = Module._load;
-Module._load = function (request, parent, isMain) {
+const ours = function (request, parent, isMain) {
     // hu-stub.js's EventEmitter: its head unit object (hu.feed) is kept, for the signals above
     if (request === 'events' && parent && /hu-stub\.js$/.test(parent.filename || '')) {
         const EE = load.apply(this, arguments);
@@ -393,3 +408,33 @@ Module._load = function (request, parent, isMain) {
     if (base === 'readonly-diag.js' && ID8 && mod && typeof mod.ReadOnlyDiag === 'function') return swap(mod, demoDiag);
     return mod;
 };
+/* (1.17.0) every app's ctx with the events above, not only the modules wrapped here: hu-stub.js answers require('kit/mgu')
+   in its own Module._load (set over this one), its run(impl) given here an impl whose start(ctx) and background(bg)
+   get the signals with the events (AK HUD Info's camera signs, light and position) */
+const MGU_RE = /kit[\\/]mgu$/;
+function wrapImpl(impl) {
+    if (!impl || (typeof impl !== 'object' && typeof impl !== 'function')) return impl;
+    return new Proxy(impl, { get(t, k) {
+        const v = t[k];
+        if (k === 'start' && typeof v === 'function') return function (ctx, ...a) { return v.call(t, ctxOf(ctx), ...a); };
+        if (k === 'background' && typeof v === 'function') return function (bg, ...a) { return v.call(t, bg && typeof bg === 'object' && bg.signals ? Object.assign({}, bg, { signals: eventSignals(bg.signals) }) : bg, ...a); };
+        return v;
+    } });
+}
+const mguWrapped = new WeakMap();
+function wrapMgu(m) {
+    if (!m || typeof m !== 'object' || typeof m.run !== 'function' || own(m, '__demoMgu')) return m;
+    if (!mguWrapped.has(m)) {
+        const run = m.run, w = Object.assign({}, m, { run: (impl, ...a) => run.call(m, wrapImpl(impl), ...a) });
+        Object.defineProperty(w, '__demoMgu', { value: true });
+        mguWrapped.set(m, w);
+    }
+    return mguWrapped.get(m);
+}
+let outer = null;
+Object.defineProperty(Module, '_load', { configurable: true, enumerable: true,
+    get() { return outer || ours; },
+    set(fn) {
+        if (fn === ours || typeof fn !== 'function') { outer = fn === ours ? null : fn; return; }
+        outer = function (request) { const r = fn.apply(this, arguments); return typeof request === 'string' && (MGU_RE.test(request) || request === './kit/mgu') ? wrapMgu(r) : r; };
+    } });

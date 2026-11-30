@@ -34,7 +34,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.16.0';
+const DEMO_VERSION = '1.17.0';
 const A = path.resolve(__dirname, '..');                       // this repository (akakingj/myapp-id7)
 const WEB = path.join(__dirname, 'web');
 const GFX = path.join(A, 'kit', 'emu', 'web', 'gfx');            // the car's draw engine as WebAssembly (GPL-3.0-or-later)
@@ -155,10 +155,30 @@ function seedSettings(id, dir) {
 }
 const dataDir = (id) => { const d = path.join(DATA, 'apps', id); fs.mkdirSync(d, { recursive: true }); return d; };
 
+/** (1.17.0) an app with a signal survey (app.json "survey": AK HUD Info's camera signs, lights, the car's position):
+ *  what the car's catalog would declare when it is installed - demo/catalog.json, what the demo sends - fitted by the
+ *  app's own kit (survey_fit.js) into its kit/survey-signals.json, as the installer writes it on the car */
+const CATALOG = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'catalog.json'), 'utf8')); } catch (e) { return null; } })();
+function surveyFor(id, dir) {
+    const a = REG[id];
+    let survey = null;
+    try { survey = JSON.parse(fs.readFileSync(path.join(a.root, 'apps', id, 'app.json'), 'utf8')).survey || null; } catch (e) { return; }
+    const kit = path.join(dir, 'source', 'javascript', 'kit'), fitFile = path.join(kit, 'survey_fit.js');
+    if (!survey || !CATALOG || !fs.existsSync(fitFile)) return;
+    try {
+        delete require.cache[require.resolve(fitFile)];
+        const fit = require(fitFile);
+        const report = fit.fit({ proxies: {} }, survey, CATALOG, null);
+        report.demo = 'the MGU demo\'s catalog (demo/catalog.json)';
+        fs.writeFileSync(path.join(kit, fit.REQUEST || 'survey-request.json'), JSON.stringify(survey, null, 1));
+        fs.writeFileSync(path.join(kit, fit.REPORT || 'survey-signals.json'), JSON.stringify(report, null, 1));
+    } catch (e) { appLog('warn', 'demo: ' + id + ': signal survey list not made (' + (e && e.message || e) + ')'); }
+}
 /** an app's process: hu-stub.js of its own repository, demo/preload.js first; fg: on the renderer's socket */
 function forkApp(id, dir, fg, closed) {
     const a = REG[id], data = dataDir(id);
     seedSettings(id, data);
+    surveyFor(id, dir);
     const env = Object.assign({}, process.env, { DEMO_SHM: SHM, DEMO_APP: id, MGU_EMU_CLOSED: closed ? '1' : '' });
     delete env.MGU_RENDERD_FILE;
     if (fg) env.MGU_RENDERD_SOCKET = SOCK; else delete env.MGU_RENDERD_SOCKET;
@@ -744,8 +764,10 @@ function onPage(ws, m) {
         [['layout', 'adas'], ['adasLive', 'on'], ['show', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
         appLog('info', 'demo: AK Cluster Layouts: ADAS look, the camera\'s road users on');
         break;
+    // (1.17.0) the road's signs and the public lists' drive (demo/road.js)
+    case 'road': roadOp(m); break;
     case 'extra':
-        if (m.k === 'tt' || m.k === 'adas') break;
+        if (m.k === 'tt' || m.k === 'adas' || m.k === 'road') break;
         if (m.k === 'hudSize' && ['full', 'low'].indexOf(m.v) < 0) break;
         if (m.k === 'limit' && [0, 30, 50, 60, 80, 100, 120].indexOf(m.v) < 0) break;
         if (m.k === 'assist' && [0, 60, 90, 120].indexOf(m.v) < 0) break;
@@ -949,7 +971,8 @@ function bgMsg() {
 const VEH0 = { pedal: 0, throttle: 3, speed: 0, rpm: 750, gear: 0, stage: 'P', driveMode: 'COMFORT', boostActual: -0.6, torque: 20, timing: 10, hpfp: 60, lpfp: 5.2,
     oil: 96, coolant: 90, gearbox: 78, iat: 31, outside: 20, fuelPct: 55, frange: 520, steer: 0, yaw: 0, gLat: 0, gLong: 0, tyreP: 2.5, tyreT: 25, soc: 70, kw: 0, battTemp: 26, erange: 30 };
 const ADAS = require('./adas');
-const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, tt: {}, adas: ADAS.DEFAULT() };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
+const ROAD = require('./road');
+const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, tt: {}, adas: ADAS.DEFAULT(), road: ROAD.DEFAULT() };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
 /* ---------------- the car's kind: petrol, diesel, an M car, a plug-in hybrid ----------------
  * The Car profile's Engine decides (every app follows it); left to Auto, the demo's own (EXTRA vtype), which the car's
  * signals then say (Vehicle2 typeEngine, a plug-in hybrid's drive mode names and battery: demo/preload.js). The panel's
@@ -998,6 +1021,51 @@ const Veh = { mode: 'auto', v: Object.assign({}, VEH0), extra: Object.assign({},
 try { const s = JSON.parse(fs.readFileSync(path.join(DATA, 'car.json'), 'utf8')); Object.assign(Veh.extra, s.extra || {}); if (s.mode === 'manual') { Veh.mode = 'manual'; Object.assign(Veh.v, s.v || {}); } } catch (e) { /* the defaults */ }
 if (!Veh.extra.tt || typeof Veh.extra.tt !== 'object' || Array.isArray(Veh.extra.tt)) Veh.extra.tt = {};
 Veh.extra.adas = ADAS.clean(Veh.extra.adas);          // (1.16.0: the road users the front camera sees, demo/adas.js)
+Veh.extra.road = ROAD.clean(Veh.extra.road);          // (1.17.0: the road's signs and the public lists' drive, demo/road.js)
+/* ---------------- (1.17.0) the road: the signs the front camera reads, the public lists' places ----------------
+   (the position the drive makes goes to the apps' processes only: never to car.json, a log or the page) */
+const INFO_DIR = B ? path.join(B, 'apps', 'akakingj_cluster_info') : null;
+const Drive = ROAD.makeDrive(INFO_DIR && fs.existsSync(path.join(INFO_DIR, 'speed_cams.js')) ? INFO_DIR : null, (s) => appLog('info', s));
+const Road = { signAt: 0, autoI: 0, last: null };
+function sendSign(type, side, x) {
+    const v = ROAD.signEvent(type, side, x), name = (ROAD.SIGNS.find((s) => s[0] === type) || [type, type])[1];
+    children().forEach((c) => { try { c.send({ t: 'roadSign', v }); } catch (e) { /* gone */ } });
+    Road.last = { type, name, side, x, at: Date.now() };
+}
+function roadOp(m) {
+    const r = Veh.extra.road;
+    if (m.op === 'side' && ROAD.SIDES[m.v]) r.side = m.v;
+    else if (m.op === 'x' && ROAD.XS.indexOf(m.v) >= 0) r.x = m.v;
+    else if (m.op === 'auto') { r.auto = m.v === true; Road.signAt = 0; }
+    else if (m.op === 'sign' && ROAD.TYPES.indexOf(m.type) >= 0) sendSign(m.type, r.side, r.x);
+    else if (m.op === 'drive' && ROAD.DRIVES.indexOf(m.v) >= 0) {
+        const why = Drive.set(m.v);
+        r.drive = why ? 'off' : m.v;
+        if (why) appLog('warn', 'demo: public list drive: ' + why);
+    } else if (m.op === 'view') {
+        // AK Cluster Layouts' KO 1 (its warning signs beside the speed limit), the no stopping signs on; AK HUD Info's distances
+        [['layout', 'ko1'], ['show', 'on'], ['sliSign', 'on'], ['noStoppingSigns', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
+        [['speedCams', 'on'], ['roadSigns', 'on'], ['trafficLight', 'on'], ['hudDistance', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_info', k, v));
+        appLog('info', 'demo: AK Cluster Layouts: KO 1, its signs on; AK HUD Info: cameras, signs, the light and distances on');
+    }
+    toPages(vehMsg());
+}
+if (Veh.extra.road.drive !== 'off' && Drive.set(Veh.extra.road.drive)) Veh.extra.road.drive = 'off';
+/** each tick: the auto round of signs, the drive's position (once a second), a bump's own sign, the drive's light */
+function roadStep(dt, now) {
+    const r = Veh.extra.road;
+    if (r.auto && now - Road.signAt >= ROAD.AUTO_MS) {
+        Road.signAt = now;
+        const [type, side] = ROAD.AUTO_SIGNS[Road.autoI++ % ROAD.AUTO_SIGNS.length];
+        sendSign(type, side, r.x);
+    }
+    const fix = Drive.step(dt, Veh.v.speed, now);
+    if (fix) children().forEach((c) => { try { c.send({ t: 'pos', p: fix }); } catch (e) { /* gone */ } });
+    if (Drive.bumpSign()) sendSign('DS_ONE_BUMP', 'right', 60);
+    // (the light drive: the camera sees the light from 150 m, red, with no distance of its own - the list's then)
+    const a = Drive.kind() === 'light' ? Drive.ahead() : null;
+    if (a !== null && a < 150 && a > -10 && Veh.world && Veh.world.light === 'none') Veh.world = Object.assign({}, Veh.world, { light: 'red', lightNoX: true });
+}
 delete Veh.extra.hudNav; delete Veh.extra.acc;          // (1.12.0's names: the HUD's guidance and assistant, now off until switched on)
 const KMH_PER_1000 = [0, 9, 15, 23, 31, 39, 48, 57, 66];
 function stepAuto(dt) {
@@ -1068,7 +1136,8 @@ function vehOut() {
     if (kind === 'diesel') delete o.timing;
     return o;
 }
-const vehMsg = () => ({ t: 'veh', mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null });
+const vehMsg = () => ({ t: 'veh', mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
+    road: Object.assign({ drive: Drive.info(), last: Road.last && Date.now() - Road.last.at < 10000 ? Road.last : null, info: !!INFO_DIR }) });
 const children = () => [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).filter((c) => c && c.connected);
 /** the car's own signals, as kit/tools/hu-stub.js feeds them (its "manual" signals: raw values, 20 a second): the apps
  *  see a live car, not their demo drive (the setting "demo" goes to Auto there) */
@@ -1086,6 +1155,7 @@ setInterval(() => {
     if (now - (readProfile.at || 0) > 1000) { readProfile.at = now; readProfile(); }
     if (Veh.mode === 'auto') stepAuto(dt);
     Veh.world = ADAS.world(Veh.extra.adas, now);
+    roadStep(dt, now);
     vehSend();
     if (pages.size && now - vehPage >= 100) { vehPage = now; toPages(vehMsg()); }
     const keep = JSON.stringify({ mode: Veh.mode, v: Veh.mode === 'manual' ? Veh.v : undefined, extra: Veh.extra });
