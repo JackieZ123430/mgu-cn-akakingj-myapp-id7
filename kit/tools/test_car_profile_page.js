@@ -58,10 +58,10 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
     await frame();
     const targets = () => last.targets.filter((q) => /^row_/.test(q.key));
 
-    await check('a place on one of the two tabs for every setting, none overlapping', async () => {
+    await check('a place on one of the three tabs for every setting, none overlapping', async () => {
         settings.set('engine', 'phev');     // (the plug-in hybrid's rows too)
         const all = [];
-        for (const i of [1, 0]) {
+        for (const i of [2, 1, 0]) {
             await tab(i);
             const t = targets();
             t.forEach((a) => t.forEach((b) => {
@@ -91,7 +91,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
     await check('the apps that follow each setting: on its row, whole, inside it (11 px at least)', async () => {
         settings.set('engine', 'phev');
         let seen = 0;
-        for (const i of [0, 1]) {
+        for (const i of [0, 1, 2]) {
             await tab(i); await frame();
             for (const q of targets()) {
                 const who = (P.FOLLOW[q.key.slice(4)] || []).join(', ');
@@ -316,7 +316,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
             const nameEnd = name.x + last.textWidth(name.str, name.size, name.o), valStart = val.x - last.textWidth(val.str, val.size, val.o);
             assert(nameEnd + 8 <= valStart, q.key + ': its name ends at ' + nameEnd.toFixed(1) + ', its value starts at ' + valStart.toFixed(1));
         }
-        assert(seenRows >= 15, seenRows + ' rows looked at');
+        assert(seenRows >= 13, seenRows + ' rows looked at');   // (1.16.0: the signs' two rows on their own tab now)
         last.texts.length = 0;
         s.set('powerUnit', 'kw'); s.set('torqueUnit', 'nm');
         assert.deepStrictEqual([s.display('powerMax'), s.display('torqueMax')], ['Auto  \u00b7  215 kW', 'Auto  \u00b7  420 Nm'], 'or the units set here');

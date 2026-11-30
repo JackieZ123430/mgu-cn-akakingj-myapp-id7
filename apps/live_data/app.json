@@ -2,14 +2,18 @@
   "id": "live_data",
   "title": "Live Data",
   "description": "Read-only live values from the car and its control units, a trip computer with fuel cost, and gauge screens of your own, one of them as the home-screen widget",
-  "version": "1.4.10",
+  "version": "1.4.11",
   "vendor": "custom",
   "loggingId": "OA9D",
   "iconGlyph": "gauge",
   "mguHmi": ["ID7", "ID8"],
   "requires": { "idrive7-renderd": "2.1.18", "mgu-inputgate": "1.1.0" },
   "signals": {
-    "de.bmw.infrastructure.VehicleCondition": { "_optional": "the car locked and left: no diagnostic request, so it can sleep (kit/diag.js)", "VehicleCondition": "s" },
+    "de.bmw.infrastructure.VehicleCondition": {
+      "_optional": "read-only listening for the Signal Hunter tab (Settings > Advanced): a car without it just shows less",
+      "VehicleCondition": "s",
+      "vehicleConditionNoCrc": "s"
+    },
     "de.bmw.infotainment.vehicle.Vehicle": {
       "_optional": "the car's pressure unit: boost and tyre pressures come in it",
       "statusNewCurrentUnitsStatusExt": "rs",
@@ -101,7 +105,8 @@
     },
     "de.bmw.body.Light": {
       "_optional": "read-only listening for the Signal Hunter tab (Settings > Advanced): a car without it just shows less",
-      "StatusFunctionsIndicators": "s"
+      "StatusFunctionsIndicators": "s",
+      "StatusFunctionsIndicators2": "s"
     },
     "de.bmw.body.steeringwheelcomfort.SteeringWheelClimate": {
       "_optional": "read-only listening for the Signal Hunter tab (Settings > Advanced): a car without it just shows less",
@@ -163,17 +168,13 @@
     "de.bmw.infotainment.misc.MDrive": {
       "_optional": "read-only listening for the Signal Hunter tab (Settings > Advanced): a car without it just shows less",
       "dataDisplayGearbox": "s",
-      "statusMSystem": "rs"
+      "statusMSystem": "rs",
+      "controlDisplayMSystems": "s"
     },
     "de.bmw.infotainment.resetlogic.ResetLogic": {
       "_optional": "read-only listening for the Signal Hunter tab (Settings > Advanced): a car without it just shows less",
       "averageConsumption": "rs",
       "currentConsumption": "rs"
-    },
-    "de.bmw.infrastructure.VehicleCondition": {
-      "_optional": "read-only listening for the Signal Hunter tab (Settings > Advanced): a car without it just shows less",
-      "VehicleCondition": "s",
-      "vehicleConditionNoCrc": "s"
     },
     "de.bmw.infrastructure.analytics.BasicDataSet": {
       "_optional": "read-only listening for the Signal Hunter tab (Settings > Advanced): a car without it just shows less",
