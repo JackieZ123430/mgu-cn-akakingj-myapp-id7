@@ -676,7 +676,7 @@
       "id": "mgu-sound-pcm",
       "path": "native/sound-pcm",
       "title": "Active Sound PCM Output",
-      "description": "Live 48 kHz stereo output for Active Sound into the SmartX endpoint of a free BMW media source that Active Sound connected to the front speakers; started by the app only while sound plays",
+      "description": "Live output for Active Sound into the SmartX endpoint of BMW's overlay channel (on top of CarPlay) or of a free BMW media source that Active Sound connected to the front speakers; started by the app only while sound plays",
       "mguHmi": [
         "ID7"
       ],

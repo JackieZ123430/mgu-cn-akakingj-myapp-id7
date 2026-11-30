@@ -349,9 +349,12 @@ function fakeAm(opts) {
         const vers = cp.execFileSync('objdump', ['-T', helper], { encoding: 'utf8' }).match(/GLIBC_[0-9.]+/g) || [];
         vers.forEach((v) => { const n = v.slice(6).split('.').map(Number); assert.ok(n[0] < 2 || (n[0] === 2 && (n[1] || 0) <= 17), 'helper needs ' + v); });
     } catch (e) { if (e.code !== 'ENOENT') throw e; }
-    if (process.platform === 'linux' && process.arch === 'x64') {
-        for (const d of ['default', 'hw:0', 'plughw:0,0', 'smartx:CarPlayMain_CF_48_STEREO', 'smartx:NaviAnnouncement_CF_48_STEREO', 'smartx:x:y_CF_48_STEREO']) {
-            const res = cp.spawnSync(helper, ['--probe', d], { encoding: 'utf8' });
+    // (0.1.2: built for the head unit's loader /lib/ld-linux-x86-64.so.2, which a PC may not have - run it through the PC's)
+    const ldso = ['/lib/ld-linux-x86-64.so.2', '/lib64/ld-linux-x86-64.so.2'].find((f) => fs.existsSync(f));
+    if (process.platform === 'linux' && process.arch === 'x64' && ldso) {
+        for (const d of ['default', 'hw:0', 'plughw:0,0', 'smartx:CarPlayMain_CF_48_STEREO', 'smartx:NaviAnnouncement_CF_48_STEREO', 'smartx:x:y_CF_48_STEREO',
+            'plug:smartx:NaviOverlay_CF_24_MONO', 'smartx:OapGenericMedia_CF_48_STEREO']) {
+            const res = cp.spawnSync(ldso, [helper, '--probe', d], { encoding: 'utf8' });
             assert.strictEqual(res.status, 2, d + ' refused');
         }
     }
@@ -534,10 +537,14 @@ function fakeAm(opts) {
         assert.ok(/smartx names \(2\): CarPlayMain_CF_48_STEREO OAPGenericOverlay_CF_48_STEREO/.test(r.text), 'ALSA names: ' + r.text.slice(0, 600));
         assert.ok(/MediaEngine4/.test(r.text) && /audio processes: AudioManager carplay/.test(r.text), 'media config and processes');
         assert.ok(/new in shm: smartx_OAPGenericOverlay_CF_48_STEREO_p_ringbuffer/.test(r.text), 'the ring buffer the connection made');
-        assert.ok(/candidates: OAPGenericOverlay_CF_48_STEREO /.test(r.text), 'candidates');
-        assert.deepStrictEqual(r.spawned[0].args, ['--probe', 'plug:smartx:OAPGenericOverlay_CF_48_STEREO'], 'probe first');
+        // 0.8.0: the media config's overlay gateway first, shm names without their _p_ringbuffer / _p_connection ends
+        assert.ok(/candidates: Media_Overlay_Converter_Source_CF_24_MONO OAPGenericOverlay_CF_48_STEREO OapGenericOverlay_CF_48_STEREO OAPGenericOverlay_CF_TS_MEDIA_OVERLAY\n/.test(r.text), 'candidates: ' + r.text);
+        assert.ok(!/candidates:.*_p_/.test(r.text), 'no shm file names as candidates');
+        assert.deepStrictEqual(r.spawned[0].args, ['--probe', 'plug:smartx:Media_Overlay_Converter_Source_CF_24_MONO'], 'probe first');
         const tone = r.spawned.find((x) => x.args.length === 1 && x.args[0] === 'plug:smartx:OAPGenericOverlay_CF_48_STEREO');
-        assert.ok(tone && tone.bytes === 3 * 3 * 48000 * 4, 'left, right, both, 3 s each: ' + (tone && tone.bytes));
+        assert.ok(tone && tone.bytes === 6 * 48000 * 4, 'one mono tone, 6 s: ' + (tone && tone.bytes));
+        assert.ok(/tool loader - .*\/lib64 /.test(r.text), 'the tool and its loader logged first');
+        assert.ok(/own connection 42 gone after/.test(r.text), 'release confirmed');
         assert.ok(r.spawned.every((x) => /overlay/i.test(x.args[x.args.length - 1])), 'the tool only ever got overlay endpoints');
         assert.strictEqual(r.played.length, 1, 'the control file through BMW\'s player');
         assert.ok(!fs.existsSync(r.played[0]), 'the control file removed afterwards');
@@ -561,7 +568,89 @@ function fakeAm(opts) {
         assert.ok(/STOPPED: OAPGenericOverlay is in use/.test(busy.text), busy.text.slice(-400));
         assert.deepStrictEqual(busy.am.calls.filter((m) => m === 'connect' || m === 'disconnect'), [], 'nothing connected or ended');
         assert.strictEqual(busy.am.links.length, 1, 'the other connection kept');
-        assert.strictEqual(toneBuffer(1).length, 3 * 48000 * 4);
+        assert.strictEqual(toneBuffer(1).length, 48000 * 4);
+        const tb = toneBuffer(0.1);
+        for (let i = 0; i < tb.length; i += 4) assert.strictEqual(tb.readInt16LE(i), tb.readInt16LE(i + 2), 'mono: both channels the same');
+        // the loader a binary asks for (the head unit has /lib/ld-linux-x86-64.so.2 and no /lib64)
+        const { loaderOf } = require(path.join(APP, 'probe'));
+        assert.strictEqual(loaderOf(path.join(__dirname, '../../native/sound-pcm/mgu-sound-pcm')), '/lib/ld-linux-x86-64.so.2', 'PCM tool 0.1.2 loader');
+    }
+    /* ---------- 0.8.0 (myapp-id7): the live overlay route, the phone lead ---------- */
+    {
+        const { OverlayRoute } = require(APP + '/hu_route');
+        // CarPlay keeps the front speakers: the overlay connects anyway (it mixes), the first endpoint that opens wins
+        let am = fakeAm({ sources: ['CarPlayMedia', 'OAPGenericOverlay'], frontBusy: true });
+        const probed = [];
+        let route = new OverlayRoute(am.signals, { wait: async () => {} });
+        const dev = await route.acquire(() => true, async (d) => { probed.push(d); if (/Media_Overlay/.test(d)) throw new Error('endpoint ' + d + ': busy'); });
+        assert.strictEqual(dev, 'plug:smartx:OAPGenericOverlay_CF_48_STEREO');
+        assert.deepStrictEqual(probed, ['plug:smartx:Media_Overlay_Converter_Source_CF_24_MONO', 'plug:smartx:OAPGenericOverlay_CF_48_STEREO']);
+        assert.deepStrictEqual(am.links.map((c) => [c.sourceID, c.sinkID]), [[260, 1024], [261, 1024]], 'CarPlay kept, overlay added');
+        assert.strictEqual(await route.acquire(() => true, async () => { throw new Error('not again'); }), dev, 'acquired once');
+        await route.release();
+        assert.deepStrictEqual(am.links.map((c) => c.sourceID), [260], 'only its own connection ended');
+        // no endpoint opens: the connection is ended again and the error names the endpoints
+        am = fakeAm({ sources: ['CarPlayMedia', 'OAPGenericOverlay'] });
+        route = new OverlayRoute(am.signals, { wait: async () => {} });
+        await assert.rejects(() => route.acquire(() => true, async (d) => { throw new Error('endpoint ' + d + ': No such device'); }), /No overlay endpoint opened/);
+        assert.strictEqual(am.links.length, 0); assert.strictEqual(route.owner, null);
+        // the overlay in use by something else: never connected
+        am = fakeAm({ sources: ['CarPlayMedia', 'OAPGenericOverlay'] });
+        am.links.push({ mainConnectionID: 9, sourceID: 261, sinkID: 1024, connectionState: 2 });
+        await assert.rejects(() => new OverlayRoute(am.signals, { wait: async () => {} }).acquire(() => true, async () => {}), /already used/);
+        assert.ok(!am.calls.includes('connect'));
+        // missing source
+        am = fakeAm({ sources: ['CarPlayMedia'] });
+        await assert.rejects(() => new OverlayRoute(am.signals, { wait: async () => {} }).acquire(() => true, async () => {}), /not found/);
+        // a slow AudioManager still listing the connection after the disconnect: the release waits, then lets go
+        am = fakeAm({ sources: ['CarPlayMedia', 'OAPGenericOverlay'] });
+        route = new OverlayRoute(am.signals, { wait: async () => {} });
+        await route.acquire(() => true, async () => {});
+        let listed = 3;
+        const call0 = am.signals.call;
+        am.signals.call = async (p, m, a2) => {
+            if (m === 'disconnect') { am.calls.push(m); return { amError: 'E_OK' }; }
+            if (m === 'getListMainConnections' && am.calls.includes('disconnect') && --listed <= 0) am.links = [];
+            return call0(p, m, a2);
+        };
+        await route.release();
+        assert.strictEqual(route.owner, null); assert.strictEqual(route.info.state, 'Released');
+        // the overlay through LivePlayer: the tool's route only, the endpoint as its argument
+        am = fakeAm({ sources: ['CarPlayMedia', 'OAPGenericOverlay'], frontBusy: true });
+        const spawned = [];
+        const ov = new LivePlayer({ profile: E.get('inline6'), dspClient: null, find: () => null, helper: '/x/mgu-sound-pcm', exists: () => true,
+            route: new OverlayRoute(am.signals, { wait: async () => {} }), execFile: (bin, args, o, cb) => cb(null, '', ''),
+            spawn: (bin, args) => {
+                const { EventEmitter } = require('events');
+                const c = new EventEmitter(); c.stdout = new EventEmitter(); c.stderr = new EventEmitter();
+                c.stdin = new (require('stream').Writable)({ write(chunk, enc, cb) { cb(); } });
+                c.kill = () => {}; spawned.push(args); return c;
+            } });
+        assert.strictEqual(ov.backend().name, 'BMW media route');
+        ov.set(2000, 0.3, true, 0.5);
+        assert.ok(ov.start());
+        for (let i = 0; i < 20 && !spawned.length; i++) await new Promise((res) => setImmediate(res));
+        assert.deepStrictEqual(spawned, [['plug:smartx:Media_Overlay_Converter_Source_CF_24_MONO']]);
+        assert.strictEqual(ov.status, 'playing');
+        ov.stop();
+        for (let i = 0; i < 20 && am.links.length > 1; i++) await new Promise((res) => setImmediate(res));
+        assert.deepStrictEqual(am.links.map((c) => c.sourceID), [260], 'stop ends the overlay connection, CarPlay kept');
+
+        // the phone lead: ahead while rising, held back on drops, inside idle..redline, off at 0
+        const { Lead } = require(APP + '/lead');
+        const ld = new Lead();
+        for (let t = 0; t <= 1000; t += 50) ld.push(t, 1000 + t * 3, 0.2 + t / 5000, true);       // +3000 rpm/s, +0.2 load/s
+        let a = ld.ahead(4000, 0.4, 250, 800, 7000);
+        assert.ok(Math.abs(a.rpm - 4750) < 60, 'rising: 250 ms ahead ' + a.rpm);
+        assert.ok(Math.abs(a.load - 0.45) < 0.01, 'load ahead ' + a.load);
+        assert.deepStrictEqual(ld.ahead(4000, 0.4, 0, 800, 7000), { rpm: 4000, load: 0.4 }, 'off');
+        assert.strictEqual(ld.ahead(6900, 0.4, 500, 800, 7000).rpm, 7000, 'not past the redline');
+        const up = new Lead();
+        for (let t = 0; t <= 300; t += 50) up.push(t, t < 200 ? 6000 : 3500, 0.8, true);             // an upshift
+        a = up.ahead(3500, 0.8, 250, 800, 7000);
+        assert.ok(a.rpm >= 3500 - 3000 * 0.25 - 1, 'a drop is led at most 3000 rpm/s: ' + a.rpm);
+        up.push(400, 0, 0, false);
+        assert.deepStrictEqual(up.ahead(900, 0, 250, 800, 7000), { rpm: 900, load: 0 }, 'engine off: no history');
     }
     console.log('active_sound tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });

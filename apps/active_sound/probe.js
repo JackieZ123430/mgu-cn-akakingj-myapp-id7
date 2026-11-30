@@ -8,9 +8,14 @@
  *  1 survey, read only: the media config's overlay lines, ALSA / SmartX names in /etc, /dev/shm/smartx_*,
  *    audio processes, AudioManager sources, sinks and connections
  *  2 connect OAPGenericOverlay -> MediaSink_Front (only when it exists once and nobody uses it), the shm again
- *  3 per candidate endpoint: the PCM tool's --probe, then a quiet test tone (left 440 Hz, right 660 Hz, both 550 Hz,
- *    3 s each, -18 dBFS) - the person in the car presses Heard / Music lower, the log has the times
- *  4 control: the same tones as a WAV file through BMW's player (playFile) on the overlay instance
+ *  3 per candidate endpoint: the PCM tool's --probe, then a quiet test tone (550 Hz, 6 s, -18 dBFS) - the person in
+ *    the car presses Heard / Music lower, the log has the times
+ *  4 control: the same tone as a WAV file through BMW's player (playFile) on the overlay instance
+ *
+ * 0.8.0 (after the G20's run of 30.11.2026): one mono tone - the overlay channel is 24 kHz mono
+ * (Media_Overlay_Converter_Source_CF_24_MONO), so 0.7.0's left / right / both sounded the same; the tool's loader
+ * and file are logged first (0.1.0-0.1.1 asked for /lib64/ld-linux-x86-64.so.2, which the unit lacks: spawn ENOENT);
+ * shm names without their _p_connection / _p_ringbuffer ends; the release waits until the connection is gone.
  *  5 STOP, disconnect the probe's own connection (nothing else), the shm once more
  *
  * Nothing is written to the car; the only audio routing changed is the probe's own overlay connection, ended at the
@@ -28,7 +33,7 @@ const SOURCE = 'OAPGenericOverlay';
 const SINK = 'MediaSink_Front';
 const T = 2200;
 const RATE = 48000;
-const TONE_S = 3;
+const TONE_S = 6;
 const AMP = 0.125;                       // -18 dBFS
 const MAX_LINES = 700;
 const ALNUM = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
@@ -41,19 +46,24 @@ const live = (c) => c.connectionState !== 'CS_DISCONNECTED' && c.connectionState
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 const short = (v, n) => { let s; try { s = typeof v === 'string' ? v : JSON.stringify(v); } catch (e) { s = String(v); } return s && s.length > (n || 200) ? s.slice(0, n || 200) + '...' : s; };
 
-/** S16LE stereo: left 440 Hz, right 660 Hz, both 550 Hz, each `secs` with 20 ms fades. */
+/** S16LE stereo, the same on both channels: 550 Hz for `secs` with 20 ms fades. */
 function toneBuffer(secs) {
-    const n = Math.round(secs * RATE), seg = [[1, 0, 440], [0, 1, 660], [1, 1, 550]];
-    const buf = Buffer.alloc(n * 3 * 4), fade = Math.round(0.02 * RATE);
-    let o = 0;
-    seg.forEach(([l, r, f]) => {
-        for (let i = 0; i < n; i++) {
-            const env = Math.min(1, i / fade, (n - 1 - i) / fade);
-            const v = Math.round(Math.sin(2 * Math.PI * f * i / RATE) * AMP * env * 32767);
-            buf.writeInt16LE(l ? v : 0, o); buf.writeInt16LE(r ? v : 0, o + 2); o += 4;
-        }
-    });
+    const n = Math.round(secs * RATE), buf = Buffer.alloc(n * 4), fade = Math.round(0.02 * RATE);
+    for (let i = 0, o = 0; i < n; i++, o += 4) {
+        const env = Math.min(1, i / fade, (n - 1 - i) / fade);
+        const v = Math.round(Math.sin(2 * Math.PI * 550 * i / RATE) * AMP * env * 32767);
+        buf.writeInt16LE(v, o); buf.writeInt16LE(v, o + 2);
+    }
     return buf;
+}
+/** The ELF loader a binary asks for (PT_INTERP), or a reason. */
+function loaderOf(file) {
+    try {
+        const fd = fs.openSync(file, 'r'), b = Buffer.alloc(2048);
+        const n = fs.readSync(fd, b, 0, b.length, 0); fs.closeSync(fd);
+        const m = /\/lib(?:64)?\/ld-linux[\w.-]*/.exec(b.slice(0, n).toString('latin1'));
+        return m ? m[0] : 'no loader path found';
+    } catch (e) { return e.code || e.message; }
 }
 function wavFile(pcm) {
     const h = Buffer.alloc(44);
@@ -212,6 +222,13 @@ class AudioProbe {
             if (con.some((c) => linkId(c) === this.owner.id && live(c))) {
                 const r = await this.call(this.am, 'disconnect', { mainConnectionID: this.owner.id });
                 this.out('disconnect ' + this.owner.id + ': ' + short(r, 120));
+                // 0.7.0 still listed it right after E_OK: wait until AudioManager drops it (up to 2 s)
+                let gone = false;
+                for (let i = 0; i < 10 && !gone; i++) {
+                    await this.wait(200);
+                    gone = !(await this.list('getListMainConnections', 'listMainConnections')).some((c) => linkId(c) === this.owner.id && live(c));
+                }
+                this.out('own connection ' + this.owner.id + (gone ? ' gone after ' : ' STILL LISTED after ') + this.at() + ' s');
             } else this.out('own connection ' + this.owner.id + ' already gone');
         } catch (e) { this.out('release: ' + (e.message || e)); }
         this.owner = null;
@@ -236,12 +253,8 @@ class AudioProbe {
         const pr = await this.runTool(['--probe', device], null, 4000);
         this.out('probe ' + device + ': exit ' + pr.code + (pr.out ? ' out ' + pr.out : '') + (pr.err ? ' err ' + pr.err : ''));
         if (pr.code !== 0) return false;
-        this.say('TONE ' + device + ': left 440 Hz (3 s), right 660 Hz (3 s), both 550 Hz (3 s) - press Heard when you hear it');
-        const tones = toneBuffer(TONE_S);
-        const segT = setTimeout(() => this.say('TONE ' + device + ': now RIGHT 660 Hz'), TONE_S * 1000);
-        const segB = setTimeout(() => this.say('TONE ' + device + ': now BOTH 550 Hz'), TONE_S * 2000);
-        const r = await this.runTool([device], tones, TONE_S * 3000 + 5000);
-        clearTimeout(segT); clearTimeout(segB);
+        this.say('TONE ' + device + ': 550 Hz (' + TONE_S + ' s) - press Heard when you hear it');
+        const r = await this.runTool([device], toneBuffer(TONE_S), TONE_S * 1000 + 5000);
         this.out('tone ' + device + ': exit ' + r.code + (r.out ? ' out ' + r.out : '') + (r.err ? ' err ' + r.err : ''));
         return r.code === 0;
     }
@@ -258,7 +271,8 @@ class AudioProbe {
         const file = path.join(dir, 'probe-tones.wav');
         try {
             fs.writeFileSync(file, wavFile(toneBuffer(TONE_S))); fs.chmodSync(file, 0o644);
-            this.say('FILE ' + file + ' through BMW player (left, right, both, 3 s each) - press Heard when you hear it');
+            this.say('FILE through BMW player: 550 Hz (' + TONE_S + ' s) - press Heard when you hear it');
+            this.out('file ' + file);
             this.fileStarted = true; this.playerError = null;
             let r;
             try { r = await this.call(this.player, 'playFile', { path: file, languageCode: 0 }); } catch (e) { r = { error: e.message }; }
@@ -283,6 +297,10 @@ class AudioProbe {
         this.busy = true; this.lines = []; this.t0 = Date.now(); this.owner = null; this.fileStarted = false;
         this.out('=== Active Sound ' + this.version + ' audio probe ===');
         this.out('at ' + new Date().toISOString() + '  uid ' + (process.getuid ? process.getuid() : '?') + '  tool ' + this.helper + (fs.existsSync(this.helper) ? '' : ' (missing)'));
+        const loader = fs.existsSync(this.helper) ? loaderOf(this.helper) : '-';
+        this.out('tool loader ' + loader + (loader.charAt(0) === '/' ? (fs.existsSync(loader) ? ' (present)' : ' (MISSING on this unit: the tool cannot start)') : '') +
+            '  /lib/ld-linux-x86-64.so.2 ' + (fs.existsSync('/lib/ld-linux-x86-64.so.2') ? 'present' : 'missing') +
+            '  /lib64 ' + (fs.existsSync('/lib64') ? 'present' : 'missing'));
         try {
             this.say('1 survey (read only)');
             this.surveyMediaConfig();
@@ -302,15 +320,18 @@ class AudioProbe {
             this.out('new in shm: ' + (fresh.join(' ') || '-'));
 
             // candidate endpoints: overlay names from the ALSA files and from shm, then the likely spellings
+            // (0.8.0: the endpoint the media config names for the overlay gateway first - the app's live overlay uses it;
+            // Tencent's overlay belongs to an unavailable source and is left alone)
             const cand = [];
-            const add = (n) => { if (n && cand.indexOf(n) < 0 && /overlay/i.test(n)) cand.push(n); };
+            const add = (n) => { if (n && cand.indexOf(n) < 0 && /overlay/i.test(n) && !/tencent/i.test(n)) cand.push(n); };
+            add('Media_Overlay_Converter_Source_CF_24_MONO');
             alsa.overlay.forEach(add);
-            shm1.forEach((n) => { const m = /^smartx_(.+?)_[pc]_ringbuffer/i.exec(n) || /^smartx_(.+)$/i.exec(n); if (m) add(m[1]); });
-            ['OAPGenericOverlay_CF_48_STEREO', 'OapGenericOverlay_CF_48_STEREO', 'OAPGenericOverlay_CF_TS_MEDIA_OVERLAY', 'OAPGenericOverlay'].forEach(add);
+            shm1.forEach((n) => { const m = /^smartx_(.+?)_[pc]_(?:ringbuffer|connection)$/i.exec(n); if (m) add(m[1]); });
+            ['OAPGenericOverlay_CF_48_STEREO', 'OapGenericOverlay_CF_48_STEREO', 'OAPGenericOverlay_CF_TS_MEDIA_OVERLAY'].forEach(add);
             this.out('candidates: ' + cand.join(' '));
 
             this.say('3 tones straight into the overlay endpoint (PCM tool)');
-            // every candidate is probed; at most three take a tone (9 s each) - one may open and stay silent
+            // every candidate is probed; at most three take a tone (6 s each) - one may open and stay silent
             let played = 0;
             for (const n of cand.slice(0, 6)) {
                 if (played >= 3) break;
@@ -321,7 +342,7 @@ class AudioProbe {
             this.shmList('after tones');
             this.out('tone result: ' + (played ? 'an endpoint took the tone (see MARK lines: heard?)' : 'no endpoint opened'));
 
-            this.say('4 control: the tones as a file through BMW\'s player');
+            this.say('4 control: the tone as a file through BMW\'s player');
             await this.playFileTest();
         } catch (e) {
             this.out('[' + this.at() + ' s] STOPPED: ' + (e.message || e));
@@ -342,4 +363,4 @@ class AudioProbe {
     }
 }
 
-module.exports = { AudioProbe, qrTexts, toneBuffer, wavFile, base45 };
+module.exports = { AudioProbe, qrTexts, toneBuffer, wavFile, base45, loaderOf };

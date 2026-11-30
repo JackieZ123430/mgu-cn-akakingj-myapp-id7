@@ -237,7 +237,7 @@ function makeUi(G) {
         if (p.busy) {
             label(cv, 'Probe running: ' + (p.elapsed || 0) + ' s', EDGE + 28, TOP + 46, 26, t.text, W - 2 * EDGE - 56, { font: 'bold' });
             label(cv, p.step || '', EDGE + 28, TOP + 100, 24, t.accent2 || t.text, W - 2 * EDGE - 56);
-            label(cv, 'Press Heard every time a test tone or the file comes out of the speakers. Say where in the chat (left, right, front, rear).', EDGE + 28, TOP + 150, 20, t.dim, W - 2 * EDGE - 56);
+            label(cv, 'Press Heard every time the test tone comes out of the speakers. Say where in the chat (front, rear, all speakers).', EDGE + 28, TOP + 150, 20, t.dim, W - 2 * EDGE - 56);
             (p.marks || []).slice(-5).forEach((m, i) => label(cv, m, EDGE + 28, TOP + 200 + i * 32, 18, t.dim, W - 2 * EDGE - 56));
             btn(cv, t, EDGE, 360, 'Heard', a.probeHeard, { key: 'P_HEARD' });
             btn(cv, t, EDGE + 376, 360, 'Music lower', a.probeDucked, { key: 'P_DUCK' });
@@ -246,8 +246,8 @@ function makeUi(G) {
         label(cv, 'Audio probe: can the head unit play live sound on top of CarPlay?', EDGE + 28, TOP + 46, 26, t.text, W - 2 * EDGE - 56, { font: 'bold' });
         [
             'Park. Optional: play music on CarPlay at a low volume, to hear whether it gets quieter.',
-            '1 reads the audio setup (read only)  2 connects BMW\'s app overlay channel  3 quiet test tones (left, right, both)',
-            '4 the same tones as a file through BMW\'s player  5 ends its own connection. About one minute.',
+            '1 reads the audio setup (read only)  2 connects BMW\'s app overlay channel  3 a quiet live test tone (PCM tool)',
+            '4 the same tone as a file through BMW\'s player  5 ends its own connection. About one minute.',
             'Press Heard when you hear a tone, Music lower when the music drops. The result comes as QR codes.',
             vm.probeNote || '',
         ].forEach((l, i) => label(cv, l, EDGE + 28, TOP + 100 + i * 40, 20, i === 4 ? t.warn : t.dim, W - 2 * EDGE - 56));
@@ -263,13 +263,14 @@ function makeUi(G) {
     }
     function drawSetup(cv, t, vm, a) {
         card(cv, EDGE, TOP, W - 2 * EDGE, FOOT_Y + FOOT_H - TOP);
-        const c = vm.cfg, OUT = { phone: 'Phone', overlay: 'Head unit overlay (test)', car: 'Head unit (PCM)', both: 'Phone + head unit' };
+        const c = vm.cfg, OUT = { phone: 'Phone', overlay: 'Head unit overlay', car: 'Head unit (PCM)', both: 'Phone + head unit' };
         const R = (i) => TOP + 46 + i * 58;
         setRow(cv, t, R(0), 'Character', c.character === 'detailed' ? 'Detailed' : 'Subtle (factory ASD)',
             c.character === 'detailed' ? 'Full exhaust sound with crackle and rasp' : 'Low engine orders only, underneath, grows with load', 'Change', a.nextCharacter, 'S_CHAR');
         setRow(cv, t, R(1), 'Sound output', OUT[vm.output || c.output] || c.output,
-            (vm.output || c.output) === 'overlay' ? 'BMW app channel OapGenericOverlay, on top of CarPlay - experimental' :
-            vm.huAvailable ? 'Head unit via ' + vm.huBackend + ' (only while no music plays there)' : 'Phone, or head unit overlay (test)', 'Change', a.nextOutput, 'S_OUT');
+            (vm.output || c.output) === 'overlay' ? (vm.ovPcm ? 'Live on top of CarPlay: BMW overlay channel, PCM tool (24 kHz mono)'
+                : 'On top of CarPlay through BMW\'s player - live needs the PCM tool') :
+            vm.huAvailable ? 'Head unit via ' + vm.huBackend + ' (only while no music plays there)' : 'Phone, or head unit overlay', 'Change', a.nextOutput, 'S_OUT');
         // (myapp-id7) the settings "redline" / "maxTorque", the Car profile's where it sets them
         setRow(cv, t, R(2), 'Real redline', c.realRedline + ' rpm' + (c.redlineAuto ? ' (Auto)' : ''),
             c.redlineHeld ? 'Set in Car profile: Engine\'s top rpm' : 'Your engine\'s top rpm. Auto: diesel 5000, petrol 7000', 'Change', a.nextRedline, 'S_RED');

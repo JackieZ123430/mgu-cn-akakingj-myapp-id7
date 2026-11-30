@@ -3,7 +3,7 @@ Active Sound (active_sound)
 From NamelsMissing/mgu-apps (https://github.com/NamelsMissing/mgu-apps), commit 53408fa (Active Sound 0.4.1),
 brought into akakingj/myapp-id7 with its author's agreement, with its two tools:
   native/sound-net (Active Sound Phone Port, mgu-sound-net 0.1.0)   GPL-3.0, native/sound-net/LICENSE
-  native/sound-pcm (Active Sound PCM Output, mgu-sound-pcm 0.1.0)   GPL-2.0-only, native/sound-pcm/LICENSE
+  native/sound-pcm (Active Sound PCM Output, mgu-sound-pcm 0.1.0)   GPL-2.0-only, native/sound-pcm/LICENSE (0.1.2 here)
                    (derived from mgu-gamestation-audio 0.2.0; the binary rebuilt from its source with build.sh:
                    the same bytes as the original's)
 
@@ -31,6 +31,11 @@ Changes in akakingj/myapp-id7 (0.5.0):
   file through BMW's player, the connection ended; the log as CLG2 QR codes (as AK Cluster Info's logs.js).
   native/sound-pcm 0.1.1: an endpoint whose source name contains "overlay" is taken whatever its format suffix (the
   reserved names refused as before); the binary rebuilt with build.sh, no longer the original's bytes.
+- hu_route.js, lead.js, main.js, ui.js, probe.js (0.8.0): the head unit overlay live through the PCM tool into the overlay
+  gateway endpoint (OverlayRoute; BMW's player only where the tool cannot, without the 6 s test file); the phone route
+  sent ahead by a setting (lead.js); the probe with one mono tone, the tool's loader logged, cleaner endpoint names.
+  native/sound-pcm 0.1.2: linked for the head unit's loader /lib/ld-linux-x86-64.so.2 (0.1.0-0.1.1 asked for /lib64/...,
+  which the unit lacks, so the tool never started); build.sh checks it with kit/renderd/tools/check_target.sh.
 
 qr_vendor.js: QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT License
 (https://github.com/kazuhikoarase/qrcode-generator):

@@ -178,4 +178,82 @@ class HuRoute {
     }
 }
 
-module.exports = { HuRoute, CANDIDATES, SINK, endpoint, readOverride };
+/*
+ * OverlayRoute (myapp-id7 0.8.0): the same PCM tool, live, into BMW's app overlay channel - on top of CarPlay.
+ * Probe 0.7.0 on the G20 (30.11.2026): connect OAPGenericOverlay > MediaSink_Front was confirmed (E_OK) while
+ * CarPlayMedia kept the front speakers, and a file through the OapGenericOverlay player was heard over the music.
+ * mediaapp_config_hu.xml ties the overlay gateway (MEDIA_OVERLAY_GW_1_SINK_ENCODED) to
+ * smartx:Media_Overlay_Converter_Source_CF_24_MONO - the overlay channel is 24 kHz mono; ALSA's plug converts.
+ * Rules: OAPGenericOverlay must exist once and not be used by anything else; the connection is made first (the
+ * channel mixes, so the front speakers need not be free), then the endpoints are tried with --probe; when none
+ * opens, the connection is ended again. Only the connection AudioManager confirmed for this process is ended.
+ */
+const OVERLAY_SOURCE = 'OAPGenericOverlay';
+const OVERLAY_DEVICES = ['plug:smartx:Media_Overlay_Converter_Source_CF_24_MONO',
+    'plug:smartx:OAPGenericOverlay_CF_48_STEREO', 'plug:smartx:OapGenericOverlay_CF_48_STEREO'];
+
+class OverlayRoute extends HuRoute {
+    constructor(signals, options) {
+        super(signals, options);
+        this.devices = (options && options.devices) || OVERLAY_DEVICES;
+        this.info = { state: 'Idle', source: OVERLAY_SOURCE };
+    }
+    async acquire(allowed, probe) {
+        if (this.uncertain) throw new Error('Overlay connect unconfirmed earlier; restart the app');
+        if (this.owner && this.owner.device) return this.owner.device;
+        this.info = { state: 'Discovering', source: OVERLAY_SOURCE };
+        await this.ensureProxy();
+        if (!allowed()) return null;
+        const src = await sources(this.signals, this.proxy), snk = await sinks(this.signals, this.proxy);
+        const s = src.filter((x) => x.name === OVERLAY_SOURCE), front = snk.filter((x) => x.name === SINK);
+        if (s.length !== 1 || !id(s[0].sourceID)) throw new Error(OVERLAY_SOURCE + ' not found on this head unit');
+        if (front.length !== 1 || !id(front[0].sinkID)) throw new Error('Front media sink missing or ambiguous');
+        const before = await this.links();
+        if (before.some((c) => c.sourceID === s[0].sourceID && live(c))) throw new Error(OVERLAY_SOURCE + ' is already used by another app');
+        if (!allowed()) return null;
+        this.info.state = 'Connecting';
+        let reply;
+        try { reply = await this.signals.call(this.proxy, 'connect', { sourceID: s[0].sourceID, sinkID: front[0].sinkID }, TIMEOUT); }
+        catch (_) { this.uncertain = true; throw new Error('Overlay connect unconfirmed; other routes left untouched'); }
+        if (!ok(reply) || !id(reply.mainConnectionID) || before.some((c) => linkId(c) === reply.mainConnectionID))
+            throw new Error('AudioManager refused the overlay connection' + (reply && reply.amError ? ' (' + reply.amError + ')' : ''));
+        this.owner = { id: reply.mainConnectionID, source: s[0].sourceID, sink: front[0].sinkID, device: null };
+        let up = false;
+        for (let i = 0; i < 4 && !up; i++) {
+            up = await this.check();
+            if (!up && i < 3) await this.wait(180);
+        }
+        const errors = [];
+        if (up) {
+            this.info.state = 'Checking endpoint';
+            for (const d of this.devices) {
+                if (!allowed()) break;
+                try { await probe(d); this.owner.device = d; Object.assign(this.info, { state: 'Connected', device: d }); return d; }
+                catch (e) { errors.push(String(e.message || e).slice(0, 120)); }
+            }
+        }
+        await this.release().catch(() => { /* reported by the next check */ });
+        if (!allowed()) return null;
+        if (!up) throw new Error('Overlay connection did not come up');
+        throw new Error('No overlay endpoint opened (' + errors.join('; ') + ')');
+    }
+    /** As HuRoute's, but patient: probe 0.7.0 still listed the connection right after an E_OK disconnect. */
+    async release() {
+        if (!this.owner) return;
+        this.info.state = 'Releasing';
+        if ((await this.links()).some((c) => this.matches(c) && live(c))) {
+            const reply = await this.signals.call(this.proxy, 'disconnect', { mainConnectionID: this.owner.id }, TIMEOUT);
+            if (!ok(reply)) throw new Error('disconnect refused');
+            for (let i = 0; ; i++) {
+                await this.wait(200);
+                if (!(await this.links()).some((c) => this.matches(c) && live(c))) break;
+                // AudioManager accepted the disconnect: the connection is no longer ours to end
+                if (i === 7) { this.owner = null; this.info.state = 'Released (still listed)'; throw new Error('overlay release unconfirmed after 1.6 s'); }
+            }
+        }
+        this.owner = null;
+        this.info.state = 'Released';
+    }
+}
+
+module.exports = { HuRoute, OverlayRoute, CANDIDATES, SINK, OVERLAY_SOURCE, OVERLAY_DEVICES, endpoint, readOverride };

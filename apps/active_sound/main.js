@@ -14,6 +14,9 @@
  *
  * akakingj/myapp-id7 (0.5.0): the real redline and the full-load torque are settings that follow the Car profile
  * (Engine's top rpm / Torque gauge up to); Auto: the engine profile's redline (kit/engine.js), 400 Nm.
+ * 0.8.0: the head unit overlay plays live through the PCM tool into BMW's overlay channel (hu_route.js OverlayRoute),
+ * on top of CarPlay; BMW's player with a live stream only where the tool cannot; no 6 s test file as engine sound.
+ * The phone route is sent ahead by the setting "phoneLead" (lead.js) to make up for the CarPlay / Bluetooth delay.
  */
 const fs = require('fs');
 const path = require('path');
@@ -23,8 +26,9 @@ const Car = require('./kit/car');
 const Engine = require('./kit/engine');
 const E = require('./engines');
 const M = require('./mapping');
-const { LivePlayer, exportDrive, renderDrive } = require('./player');
-const { HuRoute } = require('./hu_route');
+const { LivePlayer, exportDrive } = require('./player');
+const { HuRoute, OverlayRoute } = require('./hu_route');
+const { Lead } = require('./lead');
 const { OverlayOutput } = require('./overlay');
 const { AudioProbe, qrTexts } = require('./probe');
 const { WebServer } = require('./web-server');
@@ -107,8 +111,25 @@ mgu.run({
         } });
         player.setCharacter(cfg.character);
         huBackend = player.backend();
+        // 0.8.0: the overlay live through the PCM tool (only the tool's route: no aplay / ffmpeg here)
+        const ovRoute = ctx.signals ? new OverlayRoute(ctx.signals, { dataDir: ctx.dataDir }) : null;
+        let ovPcmFailed = '';
+        const ovPlayer = new LivePlayer({ profile: profile(), tune: tuneOf(), route: ovRoute, log, find: () => null, onState: (s) => {
+            if (s.status === 'error') {
+                // no overlay endpoint (or the tool does not run): BMW's player with a live stream takes over
+                if (/endpoint|ENOENT|EACCES/.test(s.detail)) ovPcmFailed = s.detail;
+                say('Overlay: ' + s.detail);
+            }
+            log.info('overlay pcm ' + s.status + (s.detail ? ': ' + s.detail : ''));
+            dirty = true;
+        } });
+        ovPlayer.setCharacter(cfg.character);
+        const ovPcm = () => !!ovRoute && ovPlayer.available() && !ovPcmFailed;
+        const players = [player, ovPlayer];
+        const lead = new Lead();
+        // live inputs only: 0.6.0-0.7.0 fell back to a 6 s test file, which then played as if it were the engine
         const overlay = ctx.signals ? new OverlayOutput(ctx.signals, (n) => player.synth.renderS16(n), { log, dataDir: ctx.dataDir,
-            testWav: () => renderDrive(profile(), { seconds: 6, rate: 48000, tune: tuneOf(), character: cfg.character }),
+            modes: ['fifo', 'url', 'url-sized'],
             report: (r) => { try { fs.writeFileSync(path.join(ctx.dataDir, 'active-sound-overlay-report.json'), JSON.stringify(r, null, 1)); } catch (e) { log.warn('overlay report: ' + e.message); } },
             onState: (s) => {
             if (s.status === 'error') {
@@ -130,20 +151,20 @@ mgu.run({
             pick: (id) => {
                 if (!E.PROFILES.some((p) => p.id === id)) throw new Error('Unknown engine');
                 if (cfg.profile === id) return;
-                cfg.profile = id; player.setProfile(profile(), tuneOf()); save(); say(profile().name);
+                cfg.profile = id; players.forEach((x) => x.setProfile(profile(), tuneOf())); save(); say(profile().name);
             },
             /** Set tuning values for the current engine: { key: 0..2 }. */
             tune: (values) => {
                 const p = profile(), merged = Object.assign({}, tuneOf(), values);
                 const t = E.cleanTune(p, merged);
                 if (Object.keys(t).length) cfg.tune[p.id] = t; else delete cfg.tune[p.id];
-                player.setTune(t); save();
+                players.forEach((x) => x.setTune(t)); save();
             },
             tuneStep: (key, d) => {
                 const cur = tuneOf()[key] === undefined ? 1 : tuneOf()[key];
                 actions.tune({ [key]: Math.max(0, Math.min(E.TUNE_MAX, cur + d * E.TUNE_STEP)) });
             },
-            tuneReset: () => { delete cfg.tune[cfg.profile]; player.setTune(null); save(); say(profile().name + ': tuning reset'); },
+            tuneReset: () => { delete cfg.tune[cfg.profile]; players.forEach((x) => x.setTune(null)); save(); say(profile().name + ': tuning reset'); },
             next: () => actions.pick(E.step(cfg.profile, 1)),
             prev: () => actions.pick(E.step(cfg.profile, -1)),
             volume: (v) => { cfg.volume = Math.round(Math.max(0, Math.min(1, v)) * 20) / 20; save(); },
@@ -151,13 +172,13 @@ mgu.run({
             volDown: () => actions.volume(cfg.volume - VOLUME_STEP),
             nextOutput: () => {
                 const usable = OUTPUTS.filter((o) => o === 'phone' || (o === 'overlay' ? !!ctx.signals : !!huBackend));
-                cfg.output = usable[(usable.indexOf(output()) + 1) % usable.length]; huRetryAt = 0; save();
-                if (cfg.output === 'overlay') say('Head unit overlay (test): plays on top of CarPlay through BMW\'s app channel');
+                cfg.output = usable[(usable.indexOf(output()) + 1) % usable.length]; huRetryAt = 0; ovRetryAt = 0; ovPcmFailed = ''; save();
+                if (cfg.output === 'overlay') say(ovPcm() ? 'Head unit overlay: live on top of CarPlay through the PCM tool' : 'Head unit overlay: on top of CarPlay through BMW\'s player');
             },
             nextCharacter: () => actions.character(cfg.character === 'subtle' ? 'detailed' : 'subtle'),
             character: (c) => {
                 if (CHARACTERS.indexOf(c) < 0) throw new Error('Unknown character');
-                cfg.character = c; player.setCharacter(c); save();
+                cfg.character = c; players.forEach((x) => x.setCharacter(c)); save();
                 say(c === 'subtle' ? 'Subtle: low engine orders underneath, like a factory ASD' : 'Detailed: full exhaust sound');
             },
             huTest: () => {
@@ -193,11 +214,11 @@ mgu.run({
                 // the app's own outputs off first: the overlay channel must be free for the probe
                 const stops = [];
                 if (overlay && overlay.playing()) stops.push(overlay.stop());
-                if (player.playing()) { try { player.stop(); } catch (_) { /* stopped */ } }
+                players.forEach((x) => { if (x.playing()) { try { x.stop(); } catch (_) { /* stopped */ } } });
                 Promise.all(stops).then(() => probe.run()).then((text) => {
                     const lines = (text || '').split('\n');
                     probeView.codes = qrTexts(text || '(no log)');
-                    probeView.summary = lines.filter((l) => /tone result|candidates:|new in shm|STOPPED|playFile:|MARK|connect OAP/.test(l)).slice(-7);
+                    probeView.summary = lines.filter((l) => /tool loader|tone result|candidates:|STOPPED|playFile:|MARK|connect OAP|STILL LISTED/.test(l)).slice(-7);
                     log.info('audio probe: ' + probeView.codes.length + ' QR codes');
                 }, (e) => { probeView.codes = qrTexts('probe failed: ' + (e.stack || e)); })
                     .then(() => { clearInterval(tick); probeView.busy = false; probeView.index = 0; ovRetryAt = huRetryAt = Date.now() + 5000; dirty = true; });
@@ -227,9 +248,11 @@ mgu.run({
         // ---- phone link
         const server = new WebServer({
             state: () => {
-                const d = car.data();
+                const d = car.data(), p = profile();
+                const ms = ctx.settings.get('phoneLead');
+                const ah = lead.ahead(target.rpm, target.load, typeof ms === 'number' ? ms : 0, p.idle, p.redline);
                 return { ok: true, on: cfg.on, profile: cfg.profile, volume: cfg.volume, tune: tuneOf(), character: cfg.character,
-                    rpm: Math.round(target.rpm), load: Math.round(target.load * 1000) / 1000,
+                    rpm: Math.round(ah.rpm), load: Math.round(ah.load * 1000) / 1000,
                     running: target.running && (!target.demo || demoAudible()), demo: !!target.demo,
                     reason: target.reason, realRpm: typeof d.rpm === 'number' ? Math.round(d.rpm) : null,
                     speed: typeof d.speed === 'number' ? Math.round(d.speed) : null };
@@ -253,15 +276,21 @@ mgu.run({
             target = M.map(d, profile(), realCfg());
             if (was !== target.running) dirty = true;
             const on = sounding();
-            player.set(target.rpm, target.load, on, cfg.volume);
+            players.forEach((x) => x.set(target.rpm, target.load, on, cfg.volume));
             const now = Date.now();
-            // head unit overlay (BMW app channel on top of the media)
-            if (overlay && output() === 'overlay' && on && !d.demo && !probe.busy) {
+            lead.push(now, target.rpm, target.load, target.running);
+            // head unit overlay (BMW app channel on top of the media): live PCM first, BMW's player where the tool cannot
+            const wantOv = overlay && output() === 'overlay' && on && !d.demo && !probe.busy;
+            const viaPcm = ovPcm();
+            if (wantOv) {
                 ovStopAt = 0;
-                if (!overlay.playing() && now >= ovRetryAt) { ovRetryAt = now + 15000; overlay.start(); }
-            } else if (overlay && overlay.playing()) {
-                if (!ovStopAt) ovStopAt = now + 800;
-                else if (now >= ovStopAt) { ovStopAt = 0; overlay.stop(); }
+                if (viaPcm && overlay.playing()) overlay.stop();
+                if (!viaPcm && ovPlayer.playing()) ovPlayer.stop();
+                const busy = viaPcm ? ovPlayer.playing() : overlay.playing();
+                if (!busy && now >= ovRetryAt) { ovRetryAt = now + 15000; if (viaPcm) ovPlayer.start(); else overlay.start(); }
+            } else if ((overlay && overlay.playing()) || ovPlayer.playing()) {
+                if (!ovStopAt) ovStopAt = now + 800;              // let the fade-out play
+                else if (now >= ovStopAt) { ovStopAt = 0; if (overlay) overlay.stop(); ovPlayer.stop(); }
             }
             if (wantsHu() && on && !d.demo && !probe.busy) {
                 huStopAt = 0;
@@ -285,7 +314,12 @@ mgu.run({
             r.push({ name: 'Sound', value: !cfg.on ? 'Off' : sounding() ? 'On - following the engine' : target.demo ? 'On - silent with demo data' : 'On - waiting for the engine',
                 state: !cfg.on ? 'off' : sounding() ? 'ok' : 'warn' });
             const ph = server.phoneConnected();
-            if (output() === 'overlay') {
+            if (output() === 'overlay' && ovPcm()) {
+                r.push({ name: 'Head unit overlay', value: ovPlayer.playing()
+                    ? (ovPlayer.status === 'playing' ? 'Live through the PCM tool - follows the engine' : 'Connecting the overlay channel')
+                    : ovPlayer.detail || (sounding() ? 'Starting' : 'Waiting for sound on and engine'),
+                    state: ovPlayer.status === 'error' ? 'bad' : ovPlayer.status === 'playing' ? 'ok' : 'warn' });
+            } else if (output() === 'overlay') {
                 const st = overlay.stats, secs = (st.served / 48000).toFixed(0);
                 r.push({ name: 'Head unit overlay', value: overlay.playing()
                     ? (overlay.detail || 'Running') + ' - player read ' + secs + ' s' + (st.playerTime !== null ? ', player time ' + (st.playerTime / 1000).toFixed(0) + ' s' : '')
@@ -307,7 +341,7 @@ mgu.run({
                     redlineAuto: ctx.settings.get('redline') === 0, torqueAuto: !(ctx.settings.get('maxTorque') > 0) }),
                 rpm: target.rpm, load: target.load, running: target.running, demo: target.demo,
                 audible: sounding(), rows: rows(), notice,
-                huAvailable: !!huBackend, huBackend: huBackend ? huBackend.name : '',
+                huAvailable: !!huBackend, huBackend: huBackend ? huBackend.name : '', ovPcm: ovPcm(),
                 exporting, exportText, huTest, probe: probeView,
                 probeNote: ctx.signals ? '' : 'No car signals in this runtime: the probe needs the head unit',
                 phone: { link: server.url(), listening: server.listening, error: server.error, net: server.net,

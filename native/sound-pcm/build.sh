@@ -8,7 +8,11 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 gcc -c -o "$tmp/start.o" glibc217.S
 gcc -c -std=c99 -O2 -Wall -Wextra -Werror -fno-stack-protector -fno-pie -U_FORTIFY_SOURCE \
     -include symver.h -o "$tmp/pcm.o" pcm_output.c
-gcc -nostartfiles -no-pie -o mgu-sound-pcm "$tmp/start.o" "$tmp/pcm.o" -Wl,--no-as-needed /lib/x86_64-linux-gnu/libdl.so.2 -Wl,--as-needed -s
+# the head unit's loader is /lib/ld-linux-x86-64.so.2 (it has no /lib64): with the host's default
+# /lib64/... the kernel cannot start the tool at all and spawn() fails with ENOENT (0.1.0-0.1.1)
+gcc -nostartfiles -no-pie -Wl,--dynamic-linker=/lib/ld-linux-x86-64.so.2 -o mgu-sound-pcm "$tmp/start.o" "$tmp/pcm.o" \
+    -Wl,--no-as-needed /lib/x86_64-linux-gnu/libdl.so.2 -Wl,--as-needed -s
 bad=$(objdump -T mgu-sound-pcm | grep -o 'GLIBC_[0-9.]*' | sort -uV | awk -F'[_.]' '$3 > 17 || $2 > 2')
 if [ -n "$bad" ]; then echo "needs newer glibc: $bad" >&2; rm -f mgu-sound-pcm; exit 1; fi
 objdump -T mgu-sound-pcm | grep -o 'GLIBC_[0-9.]*' | sort -uV | tr '\n' ' '; echo
+sh ../../kit/renderd/tools/check_target.sh mgu-sound-pcm
