@@ -490,7 +490,8 @@ function fakeAm(opts) {
         const { EventEmitter } = require('events');
         const zlib = require('zlib');
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'as-probe-'));
-        const mk = (p, text) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
+        const mkdirs = (d) => { if (fs.existsSync(d)) return; mkdirs(path.dirname(d)); fs.mkdirSync(d); }; // Node 8: no { recursive }
+        const mk = (p, text) => { mkdirs(path.dirname(p)); fs.writeFileSync(p, text); };
         mk(path.join(root, 'etc/asound.conf'), 'pcm.ov { type plug slave.pcm "smartx:OAPGenericOverlay_CF_48_STEREO" }\npcm.cp { slave.pcm "smartx:CarPlayMain_CF_48_STEREO" }\n');
         mk(path.join(root, 'etc/mediaconfig/mediaapp_config_hu.xml'), '<a>\n<source name="OapGenericOverlay" engine="MediaEngine4" format="CF_TS_MEDIA_OVERLAY"/>\n</a>\n');
         mk(path.join(root, 'shm/smartx_CarPlayMain_CF_48_STEREO_p_ringbuffer'), '');
