@@ -56,8 +56,8 @@ const FOLLOW = {
     clusterStart: ['AK Cluster Layouts and ID8'],
     // the AK clusters' speed limit sign (with the camera's signs beside it), and whether no stopping signs are among those
     // (Nov 28 2026, the owner: read every half minute in town, off by default)
-    signSpeedLimit: ['AK Cluster Layouts and ID8'],
-    signNoStopping: ['AK Cluster Layouts and ID8'],
+    signSpeedLimit: ['AK HUD Info, AK Cluster Layouts and ID8'],
+    signNoStopping: ['AK HUD Info, AK Cluster Layouts and ID8'],
     // (1.16.0, the owner's: the AK apps' common sign settings here too) the speed camera ahead, the traffic light, and how
     // far each is - the speed camera's (on at first in each app), the speed bump's, the light's
     signSpeedCams: ['AK HUD Info, AK Cluster Layouts and ID8'],
