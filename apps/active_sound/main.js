@@ -26,6 +26,7 @@ const M = require('./mapping');
 const { LivePlayer, exportDrive, renderDrive } = require('./player');
 const { HuRoute } = require('./hu_route');
 const { OverlayOutput } = require('./overlay');
+const { AudioProbe, qrTexts } = require('./probe');
 const { WebServer } = require('./web-server');
 const { makeUi, PAGE, W, H } = require('./ui');
 
@@ -118,6 +119,10 @@ mgu.run({
             log.info('overlay ' + s.status + (s.detail ? ': ' + s.detail : ''));
             dirty = true;
         } }) : null;
+        // 0.7.0: the audio probe (Probe tab) - the app's own outputs pause while it runs, the result comes as QR codes
+        const probeView = { busy: false, step: '', elapsed: 0, marks: [], codes: null, index: 0, summary: [] };
+        const probe = new AudioProbe({ signals: ctx.signals, log, dataDir: ctx.dataDir, version: (() => { try { return require('./kit/app-spec.json').version || ''; } catch (_) { return ''; } })(),
+            onStep: (st) => { probeView.step = st; dirty = true; } });
         log.info('Active Sound: head unit player ' + (huBackend ? huBackend.name + ' ' + huBackend.bin : 'not found (aplay/ffmpeg missing)'));
 
         const actions = {
@@ -180,6 +185,26 @@ mgu.run({
             // the settings' own values (the Car profile's, where it sets one: changed in Car profile then)
             nextRedline: () => { if (ctx.settings.held('redline')) say('Set in Car profile'); else ctx.settings.cycle('redline', 'user'); dirty = true; },
             nextTorque: () => { if (ctx.settings.held('maxTorque')) say('Set in Car profile'); else ctx.settings.cycle('maxTorque', 'user'); dirty = true; },
+            probeStart: () => {
+                if (probe.busy) return;
+                Object.assign(probeView, { busy: true, step: 'Starting', elapsed: 0, marks: [], codes: null, index: 0, summary: [] });
+                const startedAt = Date.now();
+                const tick = setInterval(() => { probeView.elapsed = Math.round((Date.now() - startedAt) / 1000); dirty = true; }, 1000);
+                // the app's own outputs off first: the overlay channel must be free for the probe
+                const stops = [];
+                if (overlay && overlay.playing()) stops.push(overlay.stop());
+                if (player.playing()) { try { player.stop(); } catch (_) { /* stopped */ } }
+                Promise.all(stops).then(() => probe.run()).then((text) => {
+                    const lines = (text || '').split('\n');
+                    probeView.codes = qrTexts(text || '(no log)');
+                    probeView.summary = lines.filter((l) => /tone result|candidates:|new in shm|STOPPED|playFile:|MARK|connect OAP/.test(l)).slice(-7);
+                    log.info('audio probe: ' + probeView.codes.length + ' QR codes');
+                }, (e) => { probeView.codes = qrTexts('probe failed: ' + (e.stack || e)); })
+                    .then(() => { clearInterval(tick); probeView.busy = false; probeView.index = 0; ovRetryAt = huRetryAt = Date.now() + 5000; dirty = true; });
+            },
+            probeHeard: () => { probe.mark('HEARD'); probeView.marks.push(probeView.elapsed + ' s: heard (' + (probeView.step || '').slice(0, 60) + ')'); },
+            probeDucked: () => { probe.mark('MUSIC LOWER'); probeView.marks.push(probeView.elapsed + ' s: music lower'); },
+            probeCode: (d) => { if (probeView.codes) probeView.index = Math.max(0, Math.min(probeView.codes.length - 1, probeView.index + d)); },
             exportWav: () => {
                 if (exporting) return;
                 exporting = true; exportText = ''; dirty = true;
@@ -197,6 +222,7 @@ mgu.run({
         Object.keys(actions).forEach((k) => { a[k] = safe(actions[k]); });
         a.pick = (id) => safe(() => actions.pick(id))();
         a.tuneStep = (key, d) => safe(() => actions.tuneStep(key, d))();
+        a.probeCode = (d) => safe(() => actions.probeCode(d))();
 
         // ---- phone link
         const server = new WebServer({
@@ -230,14 +256,14 @@ mgu.run({
             player.set(target.rpm, target.load, on, cfg.volume);
             const now = Date.now();
             // head unit overlay (BMW app channel on top of the media)
-            if (overlay && output() === 'overlay' && on && !d.demo) {
+            if (overlay && output() === 'overlay' && on && !d.demo && !probe.busy) {
                 ovStopAt = 0;
                 if (!overlay.playing() && now >= ovRetryAt) { ovRetryAt = now + 15000; overlay.start(); }
             } else if (overlay && overlay.playing()) {
                 if (!ovStopAt) ovStopAt = now + 800;
                 else if (now >= ovStopAt) { ovStopAt = 0; overlay.stop(); }
             }
-            if (wantsHu() && on && !d.demo) {
+            if (wantsHu() && on && !d.demo && !probe.busy) {
                 huStopAt = 0;
                 if (!player.playing() && now >= huRetryAt) { huRetryAt = now + 15000; player.start(); }
             } else if (player.playing()) {
@@ -282,20 +308,21 @@ mgu.run({
                 rpm: target.rpm, load: target.load, running: target.running, demo: target.demo,
                 audible: sounding(), rows: rows(), notice,
                 huAvailable: !!huBackend, huBackend: huBackend ? huBackend.name : '',
-                exporting, exportText, huTest,
+                exporting, exportText, huTest, probe: probeView,
+                probeNote: ctx.signals ? '' : 'No car signals in this runtime: the probe needs the head unit',
                 phone: { link: server.url(), listening: server.listening, error: server.error, net: server.net,
                     port: server.port, connected: server.phoneConnected() },
             };
         }
 
         const open = (i) => { page = i; notice = null; dirty = true; };
-        if (typeof ctx.onTab === 'function') ctx.onTab((i) => { if (i >= 0 && i < 5) open(i); });
+        if (typeof ctx.onTab === 'function') ctx.onTab((i) => { if (i >= 0 && i < 6) open(i); });
         ctx.ui.onClick('BTN_TOGGLE', a.toggle);
         ctx.ui.onClick('BTN_NEXT', a.next);
         ctx.ui.onClick('BTN_PREV', a.prev);
         ctx.ui.onClick('BTN_VOLUP', a.volUp);
         ctx.ui.onClick('BTN_VOLDN', a.volDown);
-        ctx.ui.onClick('BTN_PAGE', () => open((page + 1) % 5));
+        ctx.ui.onClick('BTN_PAGE', () => open((page + 1) % 6));
         ctx.ui.onClick('BTN_EXPORT', a.exportWav);
         ctx.ui.onClick('BTN_TUNE_RESET', a.tuneReset);
         ctx.ui.onClick('BTN_HU_TEST', a.huTest);

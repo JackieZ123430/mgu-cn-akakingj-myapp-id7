@@ -444,6 +444,34 @@ Test	테스트
 missing	없음
 BMW media route	BMW 미디어 경로
 Diesel compression brake bark on overrun	감속 중 디젤 압축 브레이크 소리
+# Active Sound 0.7.0: the audio probe (Probe tab)
+Probe	조사
+Probe log	조사 기록
+photograph every code	모든 코드를 찍으세요
+Run again	다시 실행
+Probe running	조사 중
+Press Heard every time a test tone or the file comes out of the speakers. Say where in the chat (left, right, front, rear).	테스트 톤이나 파일 소리가 스피커에서 나올 때마다 [들림]을 누르세요. 어디서 들렸는지(왼쪽, 오른쪽, 앞, 뒤)는 채팅으로 알려 주세요.
+Heard	들림
+Music lower	음악 작아짐
+music lower	음악 작아짐
+heard	들림
+Audio probe: can the head unit play live sound on top of CarPlay?	오디오 조사: 헤드유닛이 CarPlay 위에 실시간 소리를 낼 수 있나?
+Park. Optional: play music on CarPlay at a low volume, to hear whether it gets quieter.	정차하세요. 음악이 작아지는지 들으려면 CarPlay 음악을 작게 틀어 두세요(선택).
+1 reads the audio setup (read only)  2 connects BMW's app overlay channel  3 quiet test tones (left, right, both)	1 오디오 설정 읽기(읽기만)  2 BMW 앱 오버레이 채널 연결  3 작은 테스트 톤(왼쪽, 오른쪽, 양쪽)
+4 the same tones as a file through BMW's player  5 ends its own connection. About one minute.	4 같은 톤을 파일로 BMW 플레이어에서 재생  5 자기 연결만 끊음. 약 1분.
+Press Heard when you hear a tone, Music lower when the music drops. The result comes as QR codes.	톤이 들리면 [들림], 음악이 작아지면 [음악 작아짐]을 누르세요. 결과는 QR 코드로 나옵니다.
+Start probe	조사 시작
+No car signals in this runtime: the probe needs the head unit	차 신호가 없는 환경입니다: 조사는 헤드유닛에서만 됩니다
+1 survey (read only)	1 읽기 조사
+2 connect OAPGenericOverlay to MediaSink_Front	2 오버레이 연결 (OAPGenericOverlay → MediaSink_Front)
+3 tones straight into the overlay endpoint (PCM tool)	3 오버레이 출력에 직접 테스트 톤 (PCM 도구)
+4 control: the tones as a file through BMW's player	4 비교: 같은 톤을 파일로 BMW 플레이어에서
+5 release	5 원래대로
+press Heard when you hear it	들리면 [들림]을 누르세요
+left 440 Hz (3 s), right 660 Hz (3 s), both 550 Hz (3 s)	왼쪽 440 Hz (3초), 오른쪽 660 Hz (3초), 양쪽 550 Hz (3초)
+now RIGHT 660 Hz	지금 오른쪽 660 Hz
+now BOTH 550 Hz	지금 양쪽 550 Hz
+through BMW player (left, right, both, 3 s each)	BMW 플레이어로 재생 (왼쪽, 오른쪽, 양쪽, 각 3초)
 # 11-29 bug sweep: texts drawn half in English (G-Force how it works, Ambient zones, Fault Scanner late signals, Redline's cold vs hot bands)
 Settings > Save the last minute. Then it records all the time: speed, rpm, g, torque and temperatures, ten times a second. Only the last minute is kept, in memory.	설정 > 최근 1분 저장. 그러면 속도, rpm, g, 토크, 온도를 초당 10번 계속 기록합니다. 메모리에는 최근 1분만 남습니다.
 Recordings shows each one as charts, Replay plays it back in slow motion. Settings > Recordings as QR gives the list to a phone camera.	기록 탭은 각 기록을 그래프로 보여 주고, 다시보기는 느린 속도로 재생합니다. 설정 > 기록 QR로 목록을 휴대폰 카메라로 받을 수 있습니다.

@@ -86,6 +86,10 @@ static int load_alsa(struct alsa *alsa) {
  * Active Sound only writes to a SmartX media endpoint of the form [plug:]smartx:<Source>_CF_48_STEREO,
  * never to raw hardware, dmix, "default" or a voice / phone / navigation / warning / CarPlay path.
  * The JS app picks the endpoint after AudioManager confirmed its own connection for that source.
+ * 0.1.1 (akakingj/myapp-id7): also a SmartX endpoint whose source name has "overlay" in it, whatever its format
+ * suffix - BMW's app overlay channel (OAPGenericOverlay, CF_TS_MEDIA_OVERLAY) - for Active Sound's audio probe,
+ * which writes a short quiet test tone there only while its own overlay connection is confirmed. The reserved
+ * names below are refused for it as for every other endpoint.
  */
 static int usable_device(const char *name) {
     static const char *reserved[] = {
@@ -105,9 +109,12 @@ static int usable_device(const char *name) {
     }
     lower[length] = '\0';
     start = !strncmp(lower, "plug:smartx:", 12) ? 12 : !strncmp(lower, "smartx:", 7) ? 7 : 0;
-    if (!start || length <= start + sizeof(suffix) - 1) return 0;
-    if (strcmp(lower + length - (sizeof(suffix) - 1), suffix)) return 0;
+    if (!start || length <= start) return 0;
     if (strchr(lower + start, ':')) return 0;
+    if (!strstr(lower + start, "overlay")) {
+        if (length <= start + sizeof(suffix) - 1) return 0;
+        if (strcmp(lower + length - (sizeof(suffix) - 1), suffix)) return 0;
+    }
     for (i = 0; i < sizeof(reserved) / sizeof(reserved[0]); i++)
         if (strstr(lower, reserved[i])) return 0;
     return 1;
@@ -217,7 +224,7 @@ int main(int argc, char **argv) {
     int probe = argc == 3 && !strcmp(argv[1], "--probe");
     const char *device = probe ? argv[2] : argc == 2 ? argv[1] : "";
     if (!usable_device(device)) {
-        fprintf(stderr, "Specify a SmartX media endpoint: [plug:]smartx:<Source>_CF_48_STEREO\n");
+        fprintf(stderr, "Specify a SmartX media endpoint: [plug:]smartx:<Source>_CF_48_STEREO or an overlay one\n");
         return 2;
     }
     sigemptyset(&action.sa_mask);

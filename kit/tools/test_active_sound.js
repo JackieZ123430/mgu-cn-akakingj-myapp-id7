@@ -484,5 +484,83 @@ function fakeAm(opts) {
             assert.strictEqual(M.map(d, E.get('inline6'), { realIdle: 750, realRedline: 6500, maxTorque: 300 }, Date.now()).running, true, 'mapped as running');
         } finally { global.setInterval = realInterval; }
     }
+    /* ---------- 0.7.0 (myapp-id7): the audio probe - own overlay connection only, tones through the tool, QR log ---------- */
+    {
+        const { AudioProbe, qrTexts, toneBuffer } = require(path.join(APP, 'probe'));
+        const { EventEmitter } = require('events');
+        const zlib = require('zlib');
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'as-probe-'));
+        const mk = (p, text) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
+        mk(path.join(root, 'etc/asound.conf'), 'pcm.ov { type plug slave.pcm "smartx:OAPGenericOverlay_CF_48_STEREO" }\npcm.cp { slave.pcm "smartx:CarPlayMain_CF_48_STEREO" }\n');
+        mk(path.join(root, 'etc/mediaconfig/mediaapp_config_hu.xml'), '<a>\n<source name="OapGenericOverlay" engine="MediaEngine4" format="CF_TS_MEDIA_OVERLAY"/>\n</a>\n');
+        mk(path.join(root, 'shm/smartx_CarPlayMain_CF_48_STEREO_p_ringbuffer'), '');
+        mk(path.join(root, 'proc/1/comm'), 'carplay\n'); mk(path.join(root, 'proc/2/comm'), 'AudioManager\n'); mk(path.join(root, 'proc/3/comm'), 'bash\n');
+        fs.mkdirSync(path.join(root, 'tmp'));
+        const run = async (inUse) => {
+            const am = fakeAm({ sources: ['CarPlayMedia', 'OAPGenericOverlay', 'OAPGenericMedia'] });
+            if (inUse) am.links.push({ mainConnectionID: 9, sourceID: 261, sinkID: 1024, connectionState: 2 });
+            const amCall = am.signals.call, played = [];
+            am.signals.call = async (proxy, m, args) => {
+                if (m === 'connect') mk(path.join(root, 'shm/smartx_OAPGenericOverlay_CF_48_STEREO_p_ringbuffer'), '');
+                if (m === 'playFile') { played.push(args.path); assert.ok(fs.existsSync(args.path), 'the WAV is there while it plays'); return { EntError: 'OK' }; }
+                if (m === 'sendButtonEvent') { am.calls.push('button ' + args.button + ' ' + args.action); return { EntError: 'OK' }; }
+                return amCall(proxy, m, args);
+            };
+            am.signals.proxy = async (iface, inst) => ({ iface, inst, getValue: async () => ({ elapsed: 1200 }) });
+            am.signals.on = async () => {};
+            const spawned = [];
+            const spawn = (bin, args) => {
+                const c = new EventEmitter(); c.stdout = new EventEmitter(); c.stderr = new EventEmitter();
+                const rec = { args, bytes: 0 }; spawned.push(rec);
+                const okDev = /OAPGenericOverlay_CF_48_STEREO$/.test(args[args.length - 1]) && args[args.length - 1].indexOf('plug:') === 0;
+                c.stdin = new (require('stream').Writable)({ write(chunk, enc, cb) { rec.bytes += chunk.length; cb(); } });
+                c.stdin.on('finish', () => setImmediate(() => { c.stdout.emit('data', '{"writtenFrames":' + rec.bytes / 4 + '}\n'); c.emit('close', okDev ? 0 : 1); }));
+                c.kill = () => c.emit('close', null);
+                if (!okDev) setImmediate(() => c.stderr.emit('data', 'ALSA open: No such device'));
+                return c;
+            };
+            const probe = new AudioProbe({ signals: am.signals, log: { info() {}, warn() {} }, dataDir: path.join(root, 'tmp'), version: '0.7.0', spawn,
+                wait: async () => {}, etc: path.join(root, 'etc'), shm: path.join(root, 'shm'), proc: path.join(root, 'proc'),
+                mediaConfig: path.join(root, 'etc/mediaconfig/mediaapp_config_hu.xml'), tmp: path.join(root, 'tmp'), helper: '/x/mgu-sound-pcm' });
+            const marker = setTimeout(() => probe.mark('HEARD'), 5);
+            const text = await probe.run();
+            clearTimeout(marker);
+            try { fs.unlinkSync(path.join(root, 'shm/smartx_OAPGenericOverlay_CF_48_STEREO_p_ringbuffer')); } catch (_) { /* not made */ }
+            return { am, text, spawned, played };
+        };
+        // the overlay free: own connection, tone into the overlay endpoint, the file through the player, all ended
+        const r = await run(false);
+        assert.ok(/smartx names \(2\): CarPlayMain_CF_48_STEREO OAPGenericOverlay_CF_48_STEREO/.test(r.text), 'ALSA names: ' + r.text.slice(0, 600));
+        assert.ok(/MediaEngine4/.test(r.text) && /audio processes: AudioManager carplay/.test(r.text), 'media config and processes');
+        assert.ok(/new in shm: smartx_OAPGenericOverlay_CF_48_STEREO_p_ringbuffer/.test(r.text), 'the ring buffer the connection made');
+        assert.ok(/candidates: OAPGenericOverlay_CF_48_STEREO /.test(r.text), 'candidates');
+        assert.deepStrictEqual(r.spawned[0].args, ['--probe', 'plug:smartx:OAPGenericOverlay_CF_48_STEREO'], 'probe first');
+        const tone = r.spawned.find((x) => x.args.length === 1 && x.args[0] === 'plug:smartx:OAPGenericOverlay_CF_48_STEREO');
+        assert.ok(tone && tone.bytes === 3 * 3 * 48000 * 4, 'left, right, both, 3 s each: ' + (tone && tone.bytes));
+        assert.ok(r.spawned.every((x) => /overlay/i.test(x.args[x.args.length - 1])), 'the tool only ever got overlay endpoints');
+        assert.strictEqual(r.played.length, 1, 'the control file through BMW\'s player');
+        assert.ok(!fs.existsSync(r.played[0]), 'the control file removed afterwards');
+        const conns = r.am.calls.filter((m) => m === 'connect' || m === 'disconnect');
+        assert.deepStrictEqual(conns, ['connect', 'disconnect'], 'its own connection, ended');
+        assert.strictEqual(r.am.links.length, 0, 'nothing left connected');
+        assert.ok(r.am.calls.indexOf('button STOP PRESS') >= 0, 'the player stopped');
+        assert.ok(fs.existsSync(path.join(root, 'tmp', 'active-sound-probe.txt')), 'the log in the data folder');
+        // the QR codes give the text back (CLG2, base45 of deflate) as tools/decode_logs.py reads them
+        const codes = qrTexts(r.text);
+        assert.ok(codes.every((c) => /^CLG2 [0-9A-Z]{1,5} \d+\/\d+ [0-9A-Z $%*+\-./:]+\.$/.test(c) && c.length <= 600), 'alphanumeric codes');
+        const b45 = codes.map((c) => c.replace(/^CLG2 \S+ \d+\/\d+ /, '').slice(0, -1)).join('');
+        const AL = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:', bytes = [];
+        for (let i = 0; i < b45.length; i += 3) {
+            const v = b45.slice(i, i + 3).split('').map((ch) => AL.indexOf(ch));
+            if (v.length === 3) { const n = v[0] + v[1] * 45 + v[2] * 2025; bytes.push(n >> 8, n & 255); } else bytes.push(v[0] + v[1] * 45);
+        }
+        assert.strictEqual(zlib.inflateSync(Buffer.from(bytes)).toString('utf8'), r.text, 'QR round trip');
+        // the overlay already in use (the app's own overlay output or another app): no connection, nothing touched
+        const busy = await run(true);
+        assert.ok(/STOPPED: OAPGenericOverlay is in use/.test(busy.text), busy.text.slice(-400));
+        assert.deepStrictEqual(busy.am.calls.filter((m) => m === 'connect' || m === 'disconnect'), [], 'nothing connected or ended');
+        assert.strictEqual(busy.am.links.length, 1, 'the other connection kept');
+        assert.strictEqual(toneBuffer(1).length, 3 * 48000 * 4);
+    }
     console.log('active_sound tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });

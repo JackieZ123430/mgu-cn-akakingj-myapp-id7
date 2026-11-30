@@ -2,13 +2,13 @@
   "id": "active_sound",
   "title": "Active Sound",
   "description": "Active sound design: 21 synthesized engine sounds (inline-6, V8, V10, V12, rotary, boxer, six diesels incl. big rig with engine brake, electric, turbine) that follow the real engine speed and torque. Exhaust pipe model with two banks in stereo; every sound is tunable: pops, bangs, exhaust bass, rasp, resonance, turbo, blow-off, engine brake and more. Plays on the phone (QR code, through CarPlay or Bluetooth) or on the head unit through a free BMW media source.",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "vendor": "custom",
   "loggingId": "OASD",
   "iconGlyph": "ASD",
   "cpuLimit": 50,
   "mguHmi": ["ID7"],
-  "requires": { "idrive7-renderd": "2.1.18", "mgu-inputgate": "1.1.0", "mgu-sound-net": "0.1.0", "mgu-sound-pcm": "0.1.0" },
+  "requires": { "idrive7-renderd": "2.1.18", "mgu-inputgate": "1.1.0", "mgu-sound-net": "0.1.0", "mgu-sound-pcm": "0.1.1" },
   "signals": {
     "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {
       "_instances": "OapGenericOverlay",

@@ -1,4 +1,4 @@
-# Active Sound PCM Output 0.1.0 (`mgu-sound-pcm`)
+# Active Sound PCM Output 0.1.1 (`mgu-sound-pcm`)
 
 [Active Sound](../../apps/active_sound/README.ko.md)가 헤드유닛 스피커로 소리를 낼 때 쓰는 도구입니다. MGU Store가 `/var/opt/mgu-sound-pcm/current/`에 설치합니다. Active Sound가 소리를 낼 때만 root가 아닌 일반 자식 프로세스로 실행하며, 서비스·열린 포트·설정이 없습니다.
 
@@ -23,6 +23,8 @@
 - `glibc217.S`가 `crt1.o`를 대신하고, `__libc_start_main`과 `dl*` 함수를 GLIBC_2.2.5 버전에 묶습니다. `symver.h`는 C 코드에서 같은 일을 합니다.
 - 결과물이 GLIBC_2.17보다 새 버전을 요구하면 스크립트가 실패합니다.
 
-akakingj/myapp-id7로 가져올 때 이 폴더의 소스로 다시 빌드해 보니, 원본 저장소의 `mgu-sound-pcm`과 바이트 단위까지 같았습니다(SHA-256 `356426d0…115d2`).
+akakingj/myapp-id7로 가져올 때(0.1.0) 이 폴더의 소스로 다시 빌드해 보니, 원본 저장소의 `mgu-sound-pcm`과 바이트 단위까지 같았습니다(SHA-256 `356426d0…115d2`).
+
+**0.1.1(이 저장소):** 소스 이름에 "overlay"가 들어간 SmartX 출력(BMW 앱 오버레이 채널 `OAPGenericOverlay`, 형식 `CF_TS_MEDIA_OVERLAY`)은 형식 접미사와 관계없이 받습니다. Active Sound 0.7.0의 오디오 조사가 자기 오버레이 연결이 확인된 동안에만 작은 테스트 톤을 쓰는 데 씁니다. 금지 이름 목록은 그대로입니다. 바이너리는 `build.sh`로 다시 빌드했습니다(SHA-256 `afe42727…`).
 
 원본: [NamelsMissing/mgu-apps](https://github.com/NamelsMissing/mgu-apps) `native/sound-pcm` (53408fa).

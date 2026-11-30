@@ -13,8 +13,8 @@ let tr = (s) => s;
 try { tr = require('./kit/i18n').t; } catch (e) { /* the PC tests: English */ }
 
 const W = 1600, H = 520;
-const TABS = ['Sound', 'Engines', 'Tune', 'Phone', 'Setup'];
-const PAGE = { SOUND: 0, ENGINES: 1, TUNE: 2, PHONE: 3, SETUP: 4 };
+const TABS = ['Sound', 'Engines', 'Tune', 'Phone', 'Setup', 'Probe'];
+const PAGE = { SOUND: 0, ENGINES: 1, TUNE: 2, PHONE: 3, SETUP: 4, PROBE: 5 };
 const TOP = 52, EDGE = 24, FOOT_Y = 452, FOOT_H = 52;
 
 function makeUi(G) {
@@ -196,6 +196,64 @@ function makeUi(G) {
         label(cv, 'No data for 1.5 s: the phone fades out. Keep the volume moderate.', x + 28, TOP + 410, 18, t.dim, w - 56);
     }
 
+    /* ---------------- Probe (0.7.0): the audio probe, its marks and its QR codes ---------------- */
+    function qrAlnum(cv, text, x, y, size) {
+        let code = null;
+        try { code = qrcode(0, 'M'); code.addData(text, 'Alphanumeric'); code.make(); } catch (_) { code = null; }
+        cv.fillRect(x, y, size, size, '#ffffff');
+        if (!code) return;
+        const n = code.getModuleCount(), quiet = 4, cell = Math.floor(size / (n + quiet * 2)), span = cell * (n + quiet * 2);
+        const ox = x + Math.floor((size - span) / 2), oy = y + Math.floor((size - span) / 2);
+        for (let r = 0; r < n; r++) {
+            let start = -1;
+            for (let c = 0; c <= n; c++) {
+                const dark = c < n && code.isDark(r, c);
+                if (dark && start < 0) start = c;
+                if (!dark && start >= 0) { cv.fillRect(ox + (start + quiet) * cell, oy + (r + quiet) * cell, (c - start) * cell, cell, '#000000'); start = -1; }
+            }
+        }
+    }
+    function drawProbe(cv, t, vm, a) {
+        const p = vm.probe || {};
+        if (p.codes && p.codes.length && !p.busy) {
+            const size = 440, k = Math.min(p.index || 0, p.codes.length - 1);
+            qrAlnum(cv, p.codes[k], EDGE + 8, TOP + 4, size);
+            const x = EDGE + size + 48, w = W - EDGE - x;
+            card(cv, x, TOP, w, FOOT_Y - TOP - 8);
+            label(cv, 'Probe log', x + 28, TOP + 44, 26, t.text, w - 56, { font: 'bold' });
+            label(cv, 'Code ' + (k + 1) + ' / ' + p.codes.length + ': photograph every code', x + 28, TOP + 86, 22, t.accent2 || t.text, w - 56);
+            // the log's own lines, as they are (English; a word-by-word translation garbled them)
+            (p.summary || []).slice(0, 7).forEach((l, i) => {
+                let s2 = String(l).replace(/[^\x20-\x7e]/g, '?');
+                while (s2.length > 1 && cv.textWidth(s2, 18, LIT) > w - 56) s2 = s2.slice(0, -2);
+                cv.text(s2, x + 28, TOP + 132 + i * 34, 18, t.dim, LIT);
+            });
+            btn(cv, t, x, 200, '< Prev', () => a.probeCode(-1), { key: 'P_PREV' });
+            btn(cv, t, x + 216, 200, 'Next >', () => a.probeCode(1), { key: 'P_NEXT' });
+            btn(cv, t, W - EDGE - 260, 260, 'Run again', a.probeStart, { key: 'P_AGAIN' });
+            return;
+        }
+        card(cv, EDGE, TOP, W - 2 * EDGE, FOOT_Y - TOP - 8);
+        if (p.busy) {
+            label(cv, 'Probe running: ' + (p.elapsed || 0) + ' s', EDGE + 28, TOP + 46, 26, t.text, W - 2 * EDGE - 56, { font: 'bold' });
+            label(cv, p.step || '', EDGE + 28, TOP + 100, 24, t.accent2 || t.text, W - 2 * EDGE - 56);
+            label(cv, 'Press Heard every time a test tone or the file comes out of the speakers. Say where in the chat (left, right, front, rear).', EDGE + 28, TOP + 150, 20, t.dim, W - 2 * EDGE - 56);
+            (p.marks || []).slice(-5).forEach((m, i) => label(cv, m, EDGE + 28, TOP + 200 + i * 32, 18, t.dim, W - 2 * EDGE - 56));
+            btn(cv, t, EDGE, 360, 'Heard', a.probeHeard, { key: 'P_HEARD' });
+            btn(cv, t, EDGE + 376, 360, 'Music lower', a.probeDucked, { key: 'P_DUCK' });
+            return;
+        }
+        label(cv, 'Audio probe: can the head unit play live sound on top of CarPlay?', EDGE + 28, TOP + 46, 26, t.text, W - 2 * EDGE - 56, { font: 'bold' });
+        [
+            'Park. Optional: play music on CarPlay at a low volume, to hear whether it gets quieter.',
+            '1 reads the audio setup (read only)  2 connects BMW\'s app overlay channel  3 quiet test tones (left, right, both)',
+            '4 the same tones as a file through BMW\'s player  5 ends its own connection. About one minute.',
+            'Press Heard when you hear a tone, Music lower when the music drops. The result comes as QR codes.',
+            vm.probeNote || '',
+        ].forEach((l, i) => label(cv, l, EDGE + 28, TOP + 100 + i * 40, 20, i === 4 ? t.warn : t.dim, W - 2 * EDGE - 56));
+        btn(cv, t, EDGE, 360, 'Start probe', a.probeStart, { key: 'P_START' });
+    }
+
     /* ---------------- Setup ---------------- */
     function setRow(cv, t, y, name, value, note, text, run, key, opts) {
         label(cv, name, EDGE + 28, y, 22, t.text, 300, { font: 'bold' });
@@ -247,6 +305,7 @@ function makeUi(G) {
         else if (vm.page === PAGE.ENGINES) drawEngines(cv, t, vm, a);
         else if (vm.page === PAGE.TUNE) drawTune(cv, t, vm, a);
         else if (vm.page === PAGE.PHONE) drawPhone(cv, t, vm, a);
+        else if (vm.page === PAGE.PROBE) drawProbe(cv, t, vm, a);
         else drawSetup(cv, t, vm, a);
         const badges = [vm.demo ? { text: 'DEMO', color: t.warn } : null, vm.audible ? { text: 'LIVE', color: '#3ddc97' } : null];
         G.frame(cv, t, TABS, vm.page, badges);
