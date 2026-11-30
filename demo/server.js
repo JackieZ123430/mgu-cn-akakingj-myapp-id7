@@ -1054,12 +1054,11 @@ function roadOp(m) {
         if (why) appLog('warn', 'demo: public list drive: ' + why);
     } else if (m.op === 'view') {
         // AK Cluster Layouts' KO 1 (its warning signs beside the speed limit), the no stopping signs on; AK HUD Info's distances
-        // (1.17.1: and each one's distance left - Layouts' and ID8's Settings > Distances)
-        [['layout', 'ko1'], ['show', 'on'], ['sliSign', 'on'], ['noStoppingSigns', 'on'], ['signDistance', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
-        [['sliSign', true], ['signDistance', true]].forEach(([k, v]) => setIn(STYLES_APP, k, v));
-        // (AK HUD Info 1.21: each distance its own - the camera's, a bump's, the light's, a sign's; 1.20's one Distances too)
-        [['speedCams', 'on'], ['roadSigns', 'on'], ['trafficLight', 'on'], ['hudDistance', 'on'], ['camDist', 'on'], ['bumpDist', 'on'], ['lightDist', 'on'], ['signDist', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_info', k, v));
-        appLog('info', 'demo: AK Cluster Layouts: KO 1, its signs and distances on; AK Cluster ID8: its signs and distances on; AK HUD Info: cameras, signs, the light and distances on');
+        [['layout', 'ko1'], ['show', 'on'], ['sliSign', 'on'], ['noStoppingSigns', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
+        [['sliSign', true]].forEach(([k, v]) => setIn(STYLES_APP, k, v));
+        // (AK HUD Info 1.21: each distance its own - the camera's, a bump's, the light's; 1.20's one Distances too)
+        [['speedCams', 'on'], ['roadSigns', 'on'], ['trafficLight', 'on'], ['hudDistance', 'on'], ['camDist', 'on'], ['bumpDist', 'on'], ['lightDist', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_info', k, v));
+        appLog('info', 'demo: AK Cluster Layouts: KO 1, its signs on; AK Cluster ID8: its signs on; AK HUD Info: cameras, signs, the light and their distances on');
     }
     toPages(vehMsg());
 }
