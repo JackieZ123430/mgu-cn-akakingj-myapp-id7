@@ -45,18 +45,29 @@ function clean(s) {
     const d = DEFAULT(), o = s && typeof s === 'object' ? s : {};
     return { side: SIDES[o.side] ? o.side : d.side, x: XS.indexOf(o.x) >= 0 ? o.x : d.x, auto: o.auto === true, drive: DRIVES.indexOf(o.drive) >= 0 ? o.drive : d.drive };
 }
-/** One sign passed: the camera's event. */
-function signEvent(type, side, x) {
+/** One sign as the event carries it. */
+function signOf(type, side, x) {
     const S = SIDES[side] || SIDES.right;
-    return { trafficSignRecognition: { numberSigns: 1, trafficSign: [{ type, value: 0,
+    return { type, value: 0,
         location: { x: typeof x === 'number' ? x : 60, y: S.y, z: S.pos === 'overhead' ? 5.2 : 2.1, locationInvalidFlags: 0 },
         position: { left: S.pos === 'left', right: S.pos === 'right', overhead: S.pos === 'overhead' },
-        firstSupplementalType: 'NO_SUPPLEMENTAL_SIGN' }] } };
+        firstSupplementalType: 'NO_SUPPLEMENTAL_SIGN' };
+}
+/** One sign passed: the camera's event. */
+function signEvent(type, side, x) { return signsEvent([{ type, side, x }]); }
+/* (1.17.1, the owner: several at once - "as far as each app allows") one event with several signs, as the car sends two
+   standing together (one pole): MAX_TOGETHER at most, a type once; each app shows as many as it does (AK Cluster
+   Layouts and ID8 two, AK HUD Info three), the first ones */
+const MAX_TOGETHER = 3;
+function signsEvent(list) {
+    const seen = {}, l = (list || []).filter((s) => s && TYPES.indexOf(s.type) >= 0 && !seen[s.type] && (seen[s.type] = true)).slice(0, MAX_TOGETHER);
+    return { trafficSignRecognition: { numberSigns: l.length, trafficSign: l.map((s) => signOf(s.type, s.side, s.x)) } };
 }
 /* the demo's own round: the warnings, a give way and a stop, a side road's no entry (left out), a no stopping (shown
    only while the car stands: Layouts' Settings > No stopping signs, ID8's own) */
 const AUTO_MS = 8000;
 const AUTO_SIGNS = [['DS_ONE_BUMP', 'right'], ['DS_PEDESTRIAN_CROSSING', 'overhead'], ['DS_CHILDREN', 'right'], ['NO_ENTRY', 'side'],
+    [['DS_CHILDREN', 'DS_PEDESTRIAN_CROSSING'], 'right'],    // (1.17.1: two on one pole, one event)
     ['DS_BEND_RIGHT', 'right'], ['DS_ROAD_WORKS', 'left'], ['GIVE_WAY', 'right'], ['NO_STANDING_ANYTIME', 'right'], ['DS_CROSS_ROAD', 'overhead'], ['STOP_SIGN', 'right']];
 
 /* ---------------- the public lists' drive ---------------- */
@@ -154,4 +165,4 @@ function makeDrive(infoDir, log) {
     return { set, step, info, bumpSign, ahead, kind: () => kind };
 }
 
-module.exports = { SIGNS, TYPES, SIDES, XS, DRIVES, DEFAULT, clean, signEvent, AUTO_MS, AUTO_SIGNS, makeDrive, NAMES };
+module.exports = { SIGNS, TYPES, SIDES, XS, DRIVES, DEFAULT, clean, signEvent, signsEvent, MAX_TOGETHER, AUTO_MS, AUTO_SIGNS, makeDrive, NAMES };

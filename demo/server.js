@@ -34,7 +34,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.17.0';
+const DEMO_VERSION = '1.18.0';
 const A = path.resolve(__dirname, '..');                       // this repository (akakingj/myapp-id7)
 const WEB = path.join(__dirname, 'web');
 const GFX = path.join(A, 'kit', 'emu', 'web', 'gfx');            // the car's draw engine as WebAssembly (GPL-3.0-or-later)
@@ -1027,10 +1027,19 @@ Veh.extra.road = ROAD.clean(Veh.extra.road);          // (1.17.0: the road's sig
 const INFO_DIR = B ? path.join(B, 'apps', 'akakingj_cluster_info') : null;
 const Drive = ROAD.makeDrive(INFO_DIR && fs.existsSync(path.join(INFO_DIR, 'speed_cams.js')) ? INFO_DIR : null, (s) => appLog('info', s));
 const Road = { signAt: 0, autoI: 0, last: null };
+const signName = (type) => (ROAD.SIGNS.find((s) => s[0] === type) || [type, type])[1];
 function sendSign(type, side, x) {
-    const v = ROAD.signEvent(type, side, x), name = (ROAD.SIGNS.find((s) => s[0] === type) || [type, type])[1];
+    if (Array.isArray(type)) { sendSigns(type.map((ty) => ({ type: ty, side, x }))); return; }
+    const v = ROAD.signEvent(type, side, x);
     children().forEach((c) => { try { c.send({ t: 'roadSign', v }); } catch (e) { /* gone */ } });
-    Road.last = { type, name, side, x, at: Date.now() };
+    Road.last = { type, name: signName(type), side, x, at: Date.now() };
+}
+/* (1.17.1) several signs in one event (the panel's 여러 장 함께), each where it was chosen */
+function sendSigns(list) {
+    const v = ROAD.signsEvent(list), got = v.trafficSignRecognition.trafficSign;
+    if (!got.length) return;
+    children().forEach((c) => { try { c.send({ t: 'roadSign', v }); } catch (e) { /* gone */ } });
+    Road.last = { list: got.map((s, i) => ({ type: s.type, name: signName(s.type), side: list.find((l) => l.type === s.type).side, x: s.location.x })), at: Date.now() };
 }
 function roadOp(m) {
     const r = Veh.extra.road;
@@ -1038,15 +1047,19 @@ function roadOp(m) {
     else if (m.op === 'x' && ROAD.XS.indexOf(m.v) >= 0) r.x = m.v;
     else if (m.op === 'auto') { r.auto = m.v === true; Road.signAt = 0; }
     else if (m.op === 'sign' && ROAD.TYPES.indexOf(m.type) >= 0) sendSign(m.type, r.side, r.x);
+    else if (m.op === 'signs' && Array.isArray(m.list)) sendSigns(m.list.filter((s) => s && ROAD.SIDES[s.side] && ROAD.XS.indexOf(s.x) >= 0).map((s) => ({ type: s.type, side: s.side, x: s.x })));
     else if (m.op === 'drive' && ROAD.DRIVES.indexOf(m.v) >= 0) {
         const why = Drive.set(m.v);
         r.drive = why ? 'off' : m.v;
         if (why) appLog('warn', 'demo: public list drive: ' + why);
     } else if (m.op === 'view') {
         // AK Cluster Layouts' KO 1 (its warning signs beside the speed limit), the no stopping signs on; AK HUD Info's distances
-        [['layout', 'ko1'], ['show', 'on'], ['sliSign', 'on'], ['noStoppingSigns', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
-        [['speedCams', 'on'], ['roadSigns', 'on'], ['trafficLight', 'on'], ['hudDistance', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_info', k, v));
-        appLog('info', 'demo: AK Cluster Layouts: KO 1, its signs on; AK HUD Info: cameras, signs, the light and distances on');
+        // (1.17.1: and each one's distance left - Layouts' and ID8's Settings > Distances)
+        [['layout', 'ko1'], ['show', 'on'], ['sliSign', 'on'], ['noStoppingSigns', 'on'], ['signDistance', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
+        [['sliSign', true], ['signDistance', true]].forEach(([k, v]) => setIn(STYLES_APP, k, v));
+        // (AK HUD Info 1.21: each distance its own - the camera's, a bump's, the light's, a sign's; 1.20's one Distances too)
+        [['speedCams', 'on'], ['roadSigns', 'on'], ['trafficLight', 'on'], ['hudDistance', 'on'], ['camDist', 'on'], ['bumpDist', 'on'], ['lightDist', 'on'], ['signDist', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_info', k, v));
+        appLog('info', 'demo: AK Cluster Layouts: KO 1, its signs and distances on; AK Cluster ID8: its signs and distances on; AK HUD Info: cameras, signs, the light and distances on');
     }
     toPages(vehMsg());
 }

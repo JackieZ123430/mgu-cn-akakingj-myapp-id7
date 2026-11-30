@@ -201,12 +201,15 @@
     <div class="dim" style="font-size:11px">누르면 차가 그 표지판을 지나는 것처럼 전방 카메라 신호를 한 번 보냅니다. 계기판(Layouts KO 1 · KO 2, ID8)과 HUD(AK HUD Info)가 받습니다.</div>
     <div class="lbl">표지판 위치</div><div class="seg2" id="roadSideSeg"></div>
     <div class="lbl">앞으로 거리</div><div class="seg2" id="roadXSeg"></div>
+    <div class="lbl">고르는 방법 <span class="dim" style="font-size:11px">여러 장: 한 번에 같이 읽힌 것처럼 (HUD 3장, 계기판 2장까지 보임)</span></div><div class="seg2" id="roadMultiSeg"></div>
     <div class="btns" id="roadSigns"></div>
+    <div id="roadMany"><div class="lbl"><span id="roadPick" class="dim" style="font-size:11px"></span></div>
+      <div class="row"><button id="roadSendMany" disabled>함께 보내기</button><button id="roadClearMany">고른 것 지우기</button></div></div>
     <div class="lbl"><span id="roadLast" class="dim" style="font-size:11px"></span></div>
     <div class="lbl">자동 순환 <span class="dim" style="font-size:11px">방지턱 · 횡단보도 · 옆길 진입금지 · 주정차 금지(정차 때만) …</span></div><div class="seg2" id="roadAutoSeg"></div>
     <div class="lbl">공공데이터 주행 <span class="dim" style="font-size:11px">목록의 한 곳을 600 m 앞에서 지나갑니다 (차 속도로, 반복)</span></div><div class="seg2" id="roadDriveSeg"></div>
     <div class="lbl"><span id="roadDrive" class="dim" style="font-size:11px"></span></div>
-    <div class="row"><button id="roadView" title="AK Cluster Layouts: 레이아웃 KO 1, 속도 표지판 · 주정차 금지 표지판 켬 / AK HUD Info: 과속카메라 · 도로 표지판 · 신호등 · 거리 켬">계기판 KO 1 + HUD 거리 표시</button></div>
+    <div class="row"><button id="roadView" title="AK Cluster Layouts: 레이아웃 KO 1, 속도 표지판 · 주정차 금지 표지판 · 남은 거리 켬 / AK Cluster ID8: 속도 표지판 · 남은 거리 켬 / AK HUD Info: 과속카메라 · 도로 표지판 · 신호등 · 남은 거리 켬">계기판 KO 1 + 남은 거리 표시</button></div>
   </section>
 
   <section>

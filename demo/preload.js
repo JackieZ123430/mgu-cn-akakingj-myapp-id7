@@ -226,6 +226,8 @@ function slowSignals(feed, v) {
             laneMarkingLeft: stw === 'green' ? 'LDM_LINE_GREEN_CONTINOUS' : 'LDM_LINE_OFF', laneMarkingRight: stw === 'green' ? 'LDM_LINE_GREEN_CONTINOUS' : 'LDM_LINE_OFF' },
         statusLimiter: lim ? 'STATUS_ACTIVE' : 'STATUS_INACTIVE',
         cruiseCtrlSpeedHUD: set,
+        // ((1.17.1) the speed the head-up display shows: AK HUD Info's road driven since a sign was read, its distance left)
+        speed: { kmH: num(v.speed) ? Math.max(0, Math.round(v.speed)) : 0 },
     });
     // (1.16.0) the speed limit sign the front camera read (de.bmw.dass.TrafficSignRecognition, about twice a second on the
     // car; presentClassLimitSpeed x 5): the cluster apps take their sign from it (no sign: none sent, they keep the last a while)

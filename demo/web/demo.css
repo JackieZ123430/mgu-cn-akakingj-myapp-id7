@@ -334,3 +334,4 @@ body.real #cCockpit.off { display: contents !important; }
 #adasMap { display: block; width: 100%; max-width: 300px; height: auto; aspect-ratio: 300 / 380; margin: 6px auto; border: 1px solid var(--line); border-radius: 6px; background: #0e1116; touch-action: none; cursor: grab; }
 #adasAdd button { padding: 3px 7px; }
 #roadSigns button { padding: 3px 7px; font-size: 12px; }
+#roadSigns button.on { background: #1f3550; border-color: var(--accent); color: #fff; }
