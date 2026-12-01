@@ -3954,5 +3954,8 @@
   "Signs and traffic light": "표지판·신호등",
   "Distances": "남은 거리",
   "Footwell lights white with a door open (the car's own entry light)": "문이 열리면 발밑 조명 흰색 (차량 자체 승하차 조명)",
-  "Footwell lights always the car's (keeps the white reading light)": "발밑 조명은 늘 차량 설정대로 (흰색 독서등 유지)"
+  "Footwell lights always the car's (keeps the white reading light)": "발밑 조명은 늘 차량 설정대로 (흰색 독서등 유지)",
+  "Stops corrected to a flat road": "정지 거리를 평지 기준으로 보정",
+  "Times corrected to a flat road": "기록을 평지 기준으로 보정",
+  "All stops (flat road)": "전체 제동 기록 (평지 보정)"
 }
