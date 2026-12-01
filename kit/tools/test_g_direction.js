@@ -36,7 +36,7 @@ ok('G-Force\'s circle the same way round, BRAKE on top, no swap settings left', 
     const src = fs.readFileSync(path.join(ROOT, 'apps', 'gforce', 'main.js'), 'utf8');
     assert(/const P = \(lat, lon\) => \[cx \+ G\.clamp\(lat \/ max[^\]]*\]*, cy \+ G\.clamp\(lon \/ max/.test(src), 'x = cx + lat, y = cy + lon');
     assert(!/flipLat|flipLong/.test(src));
-    assert(/'BRAKE', cx, cy - r - 20/.test(src), 'BRAKE on top');
+    assert(/'Brake', cx, cy - r - 20/.test(src), 'Brake on top');
     const kit = fs.readFileSync(path.join(ROOT, 'kit', 'runtime', 'gauges.js'), 'utf8');
     assert(!/flipLat|flipLong/.test(kit.slice(kit.indexOf('function gmeter'))));
 });

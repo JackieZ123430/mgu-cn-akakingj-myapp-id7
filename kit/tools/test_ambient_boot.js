@@ -12,7 +12,7 @@ require('child_process').execFileSync('python3', [path.join(ROOT, 'kit', 'tools'
 const APP = path.join(ROOT, 'dist', 'ambient_config', 'source', 'javascript');
 const Module = require('module'); const load = Module._load;
 const calls = [];
-const fakeLights = class { constructor() { this.lights = []; this.scene = null; } on() {} find() { return Promise.resolve([]); } show(s) { calls.push(['show', s.kind]); this.scene = s; } carColour() { calls.push(['car']); this.scene = null; } overlay() {} dim() {} flash() {} hold() {} };
+const fakeLights = class { constructor() { this.lights = []; this.scene = null; } on() {} find() { return Promise.resolve([]); } show(s) { calls.push(['show', s.kind]); this.scene = s; } carColour() { calls.push(['car']); this.scene = null; } carOwn() {} overlay() {} dim() {} flash() {} hold() {} };
 Module._load = function (req, parent, isMain) {
     if (req === 'oap-sdk') { const l = { info() {}, warn() {}, error() {}, debug() {} }; return { OnlineApp: class {}, logging: { getSDKLogger: () => l, getLogger: () => l } }; }
     if (/\/lights$/.test(req) || req === './lights') return { Lights: fakeLights };
