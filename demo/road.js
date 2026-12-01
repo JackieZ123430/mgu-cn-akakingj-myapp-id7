@@ -15,6 +15,8 @@
  *           not anyone's), on a straight line through it whose way is clear of the list's other places. The position
  *           goes to the apps as the car's Positioning currentLocation (degrees, once a second), moved on with the
  *           car's speed: 600 m before the place to 150 m past it (a section: its length and 300 m more), a pause, again.
+ *           (1.19.1) A section's whole way is clear: no other section's start on it (AK HUD Info would start that one),
+ *           nor an end camera before its own length.
  *
  * THE COORDINATES ARE NEVER WRITTEN: they live in this process's memory and go to the apps' processes only (IPC); not
  * to car.json, a log or the page (the page gets the kind, the distance, the limit). The lists are loaded only to pick
@@ -107,19 +109,31 @@ function makeDrive(infoDir, log) {
         near.sort((a, b) => a[0] - b[0]);
         for (const [, i] of near.slice(0, 40)) {
             const o = { lat: t.lat[i], lon: t.lon[i] };
+            // (1.19.1) a section's drive runs its length and 300 m more past the start: the way checked that far
+            const len = k === 'section' ? t.len[i] : 0, after = len ? len + 300 : AFTER_M;
+            const reach = Math.max(BEFORE_M, after) + 100;
+            const dLat = reach / LAT_M, dLon = reach / (111320 * Math.cos(o.lat * rad));
             // (the list's places near it, for a way that passes none of them before it)
             const others = [];
             for (let j = 0; j < t.n; j++) {
-                if (j === i || Math.abs(t.lat[j] - o.lat) > 0.01 || Math.abs(t.lon[j] - o.lon) > 0.012) continue;
-                others.push(local(o, t.lat[j], t.lon[j]));
+                if (j === i || Math.abs(t.lat[j] - o.lat) > dLat || Math.abs(t.lon[j] - o.lon) > dLon) continue;
+                const [x, y] = local(o, t.lat[j], t.lon[j]);
+                others.push([x, y, t.flags ? t.flags[j] : 0]);
             }
             for (let h = 0; h < 360; h += 15) {
                 const ux = Math.sin(h * rad), uy = Math.cos(h * rad);
-                const clear = others.every(([x, y]) => { const a = x * ux + y * uy, side = Math.abs(x * uy - y * ux); return !(a > -BEFORE_M - 50 && a < AFTER_M && side < CORRIDOR_M); });
-                if (clear) {
-                    const len = k === 'section' ? t.len[i] : 0;
-                    return { lat: o.lat, lon: o.lon, heading: h, limit: t.limit ? t.limit[i] : null, len, child: k === 'child' };
-                }
+                const clear = others.every(([x, y, f]) => {
+                    const a = x * ux + y * uy, side = Math.abs(x * uy - y * ux);
+                    if (side >= CORRIDOR_M) return true;
+                    if (a > -BEFORE_M - 50 && a < AFTER_M) return false;
+                    // (1.19.1) past it, in a section: no other start (Info would start that one), no end before its own
+                    if (len && a >= AFTER_M && a < after) {
+                        if (f & F.START) return false;
+                        if (f & F.END && a < len - 200) return false;
+                    }
+                    return true;
+                });
+                if (clear) return { lat: o.lat, lon: o.lon, heading: h, limit: t.limit ? t.limit[i] : null, len, child: k === 'child' };
             }
         }
         return null;
