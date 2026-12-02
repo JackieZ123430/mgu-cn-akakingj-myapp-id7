@@ -179,4 +179,4 @@ function world(s, now) {
     return { objs, light: s.mode === 'auto' ? sc.light : s.light, arrow: s.arrow, lead: ahead ? ahead.id : null, stw: s.stw, lanes: L };
 }
 
-module.exports = { LANE, TYPES, MOVES, LIGHTS, STWS, MODES, LANE_MODES, BEND_C, CHANGE_S, DEFAULT, clean, apply, world, lanesAt, LOOP };
+module.exports = { TYPES, DEFAULT, clean, apply, world };

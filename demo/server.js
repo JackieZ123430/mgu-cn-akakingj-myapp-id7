@@ -34,7 +34,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.20.0';
+const DEMO_VERSION = '1.21.0';
 const A = path.resolve(__dirname, '..');                       // this repository (akakingj/myapp-id7)
 const WEB = path.join(__dirname, 'web');
 const GFX = path.join(A, 'kit', 'emu', 'web', 'gfx');            // the car's draw engine as WebAssembly (GPL-3.0-or-later)
@@ -782,14 +782,6 @@ function onPage(ws, m) {
     // what the car's renderer sends the app as ERROR (an upload past its limits, a bad pixmap, ...)
     case 'rerror': if (R) toApp(msg(E.ERROR, null, Buffer.from(String(m.s).slice(0, 256)))); break;
     case 'replay': replay(ws); break;
-    // the renderer offers touch routing or not: the app reads that when it connects, so it reconnects now
-    case 'touch-routing':
-        if (!!m.on === Touch.on) break;
-        Touch.on = !!m.on;
-        appLog('info', 'demo: touch routing ' + (Touch.on ? 'on (the kit runs the screen)' : 'off (the slim bar over the HMI\'s buttons)'));
-        toPages({ t: 'touchmode', on: Touch.on });
-        toChild({ t: 'reconnect' });
-        break;
     default: break;
     }
 }
@@ -1060,8 +1052,9 @@ function roadOp(m) {
         // AK Cluster Layouts' KO 1 (its warning signs beside the speed limit), the no stopping signs on; AK HUD Info's distances
         [['layout', 'ko1'], ['show', 'on'], ['sliSign', 'on'], ['noStoppingSigns', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
         [['sliSign', true]].forEach(([k, v]) => setIn(STYLES_APP, k, v));
-        // (AK HUD Info 1.21: each distance its own - the camera's, a bump's, the light's; 1.20's one Distances too)
-        [['speedCams', 'on'], ['roadSigns', 'on'], ['trafficLight', 'on'], ['hudDistance', 'on'], ['camDist', 'on'], ['bumpDist', 'on'], ['lightDist', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_info', k, v));
+        // (AK HUD Info 1.21: each distance its own - the camera's, a bump's, the light's; 1.21.0 here: 1.20's one Distances,
+        // hidden since and read by none, no longer set)
+        [['speedCams', 'on'], ['roadSigns', 'on'], ['trafficLight', 'on'], ['camDist', 'on'], ['bumpDist', 'on'], ['lightDist', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_info', k, v));
         appLog('info', 'demo: AK Cluster Layouts: KO 1, its signs on; AK Cluster ID8: its signs on; AK HUD Info: cameras, signs, the light and their distances on');
     }
     toPages(vehMsg());

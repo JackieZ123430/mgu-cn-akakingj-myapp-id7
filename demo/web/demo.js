@@ -59,7 +59,7 @@ const NAMES = { 1: 'HELLO', 2: 'PLACE', 3: 'SHOW', 4: 'ATLAS', 5: 'RAMP', 6: 'LA
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { send({ t: 'fps', n: Number($('#fps').value) }); conn(true); };
+  ws.onopen = () => { send({ t: 'fps', n: 60 }); conn(true); };
   ws.onmessage = (e) => {
     if (typeof e.data === 'string') { onText(JSON.parse(e.data)); return; }
     if (awaitReset) return;
@@ -100,7 +100,6 @@ function onText(m) {
   switch (m.t) {
   case 'hello':
     S.app = m.app; S.titles = m.titles || {}; S.auto = m.auto || [];
-    $('#touchroute').checked = m.touch !== false;
     $('#ver').textContent = 'v' + m.demo;
     $('#src').textContent = (m.sources || []).map((s) => s.name + ': ' + (s.missing ? '없음' : (s.branch || '?') + ' ' + (s.commit || '') + (s.date ? ' (' + s.date + ')' : ''))).join('\n') + (m.python ? '' : '\nPython 3 없음: idrive7-apps 앱은 빌드할 수 없습니다');
     if (m.cluster) { geoNow = m.cluster; Cluster.geo(m.cluster); }
@@ -122,7 +121,6 @@ function onText(m) {
   case 'screens': S.stack = m.stack; S.closed = !!m.closed; renderHmi(); picker(); break;
   case 'focus': S.focus = m.id; renderHmi(); break;
   case 'soft': { const s = $('#soft'); if (m.png) { s.src = 'data:image/png;base64,' + m.png; s.hidden = false; } else { s.hidden = true; s.removeAttribute('src'); } break; }
-  case 'touchmode': $('#touchroute').checked = !!m.on; break;
   case 'note': toast(m.s, true); break;
   // the demo's own: the car, the background apps, the cluster
   case 'veh': Car.update(m); break;
@@ -135,8 +133,8 @@ function onText(m) {
   overlay();
 }
 /* ---------------- frames: tick after each drawn one, stats (from kit/emu/web/emu-app.js) ---------------- */
-// every figure in the panel is this page's, over one window (about a second): frames shown, what came in, the draws
-let shown = 0, lastStat = performance.now(), rx0 = { frames: 0, msgs: 0, bytes: 0 };
+// over one window (about a second), sent to the app as the car's renderer would (1.21.0: no longer shown in the panel)
+let shown = 0, lastStat = performance.now();
 // each draw (gfx.feed draws on arrival, between two refreshes too): the CPU time of its draw calls, not the GPU's
 const draws = { n: 0, sum: 0, max: 0 };
 function raf(now) {
@@ -155,19 +153,13 @@ function raf(now) {
     const avg = draws.n ? draws.sum / draws.n : null, max = draws.n ? draws.max : null;
     if (st) send({ t: 'gstats', fps, avgMs: avg || 0, maxMs: max || 0 });
     const c = S.conn;
-    // (not cross-origin isolated, e.g. another host's page: performance.now() in 0.1 ms steps)
-    $('#rstats').textContent = `${fps} fps  ` + (st ? `draw (CPU${self.crossOriginIsolated ? '' : ', 0.1 ms steps'}) ${fmt(avg)} ms avg, ${fmt(max)} max` : 'renderer not built') +
-      `\n${per(rx.frames - rx0.frames)} frames/s  ${per(rx.msgs - rx0.msgs)} msgs/s  ${kb((rx.bytes - rx0.bytes) / dt)}/s`;
-    $('#rconn').textContent = c.on ? `${c.app} · ${c.dialect}${c.shown ? ' · shown' : ' · hidden'}${c.grab ? ' · controller held' : ''}${c.claims ? ' · ' + c.claims + ' claims' : ''}${c.fps ? ' · app cap ' + c.fps : ''}` +
-      (c.place ? `\nplace ${c.place.x},${c.place.y} ${c.place.w}x${c.place.h} ×${(+c.place.s).toFixed(3)}` : '') : 'no app connected';
-    shown = 0; draws.n = draws.sum = draws.max = 0; lastStat = now; rx0 = { frames: rx.frames, msgs: rx.msgs, bytes: rx.bytes };
+    shown = 0; draws.n = draws.sum = draws.max = 0; lastStat = now;
     // (no renderer and none being made, e.g. WebGL busy for a moment: try again, three times for an app)
     if (!gfx && pending === null && gfxMod && c.on) { if (gfxTries.app !== c.app) { gfxTries.app = c.app; gfxTries.n = 0; } if (gfxTries.n++ < 3) renew('none made'); }
     overlay();
   }
   requestAnimationFrame(raf);
 }
-const fmt = (x) => (x == null ? '-' : (+x).toFixed(3));
 const kb = (b) => (b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' kB');
 
 /* ---------------- what covers the screen ---------------- */
@@ -316,17 +308,13 @@ async function screenshot() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 document.querySelectorAll('[data-hmi]').forEach((b) => { b.onclick = () => send({ t: 'hmi', a: b.dataset.hmi }); });
-$('#touchroute').onchange = (e) => send({ t: 'touch-routing', on: e.target.checked });
-$('#fps').onchange = (e) => send({ t: 'fps', n: Number(e.target.value) });
 
 function renderHmi() {
-  $('#stack').textContent = S.stack.length ? S.stack.join(' › ') : S.closed ? '(앱 목록)' : '(열린 화면 없음)';
   $('#soft').style.visibility = S.stack.length ? '' : 'hidden';       // the app's screen is gone: so is the HMI's image of it
-  const screens = (S.spec && S.spec.screens) || [];
-  $('#screens').replaceChildren(...(screens.length > 1 ? screens.map((s) => el('button', { textContent: s.name + ' 열기', title: s.kind, on: { click: () => send({ t: 'hmi', a: 'open', screen: s.name }) } })) : []));
-  // the shown screen's HMI buttons (the bar of a canvas screen, a menu's entries): pressed as the HMI would
-  const top = topScreen();
-  const btns = !top ? [] : top.kind === 'canvas' ? (top.buttons || []).map((b) => [b[0], b[1]]) : (top.items || []).filter((i) => i[0] === 'button').map((i) => [i[1], i[2]]);
+  // (1.21.0: of the advanced menu only this kept) a menu the car's HMI draws, not the demo: its entries, pressed as the HMI would
+  const top = topScreen(), menu = !!top && top.kind !== 'canvas';
+  const btns = menu ? (top.items || []).filter((i) => i[0] === 'button').map((i) => [i[1], i[2]]) : [];
+  $('#hmiMenu').hidden = !btns.length;
   $('#hmibtns').replaceChildren(...btns.map(([id, label]) => el('button', { textContent: label || id, title: id, className: id === S.focus ? 'focus' : '', on: { click: () => send({ t: 'click', id }) } })));
 }
 
@@ -655,14 +643,18 @@ const Cluster = (() => {
  * guides: also the KOMBI's own places a layout keeps clear of (warning lights, gear and eDrive boxes, an M car's
  * boxes, the bottom strip, the map) */
 let geoNow = null;
-const CV_KEY = 'mguDemo.carView';
-let carView = (() => { try { return localStorage.getItem(CV_KEY) || 'glass'; } catch (e) { return 'glass'; } })();
+// (1.21.0: one choice for the car's look - off, the LCD and its border, and the glass over them, with or without the
+// guides; the advanced menu's "the cluster as on the car" gone into it; a new key, the old one's off meant the LCD look)
+const CV_KEY = 'mguDemo.carLook';
+const CV_ALL = ['off', 'lcd', 'glass', 'guides'];
+let carView = (() => { try { const v = localStorage.getItem(CV_KEY); return CV_ALL.indexOf(v) >= 0 ? v : 'glass'; } catch (e) { return 'glass'; } })();
 function glassView(g) {
   if (g) geoNow = g;
   g = geoNow || {};
   const sv = $('#glassView');
   $('#carView').value = carView;
-  if (carView === 'off') { sv.innerHTML = ''; return; }
+  $('#cluster').classList.toggle('car', carView !== 'off');
+  if (carView === 'off' || carView === 'lcd') { sv.innerHTML = ''; return; }
   const out = [];
   // the corners: the left edge as measured, the right its mirror; hidden (black), the glass's edge a thin line
   if (g.corner && g.corner.length > 1) {
@@ -832,7 +824,6 @@ function stripTo(g) {
   });
   g.restore();
 }
-$('#carlook').onchange = (e) => $('#cluster').classList.toggle('car', e.target.checked);
 $('#shotCluster').onclick = () => {
   const out = el('canvas', { width: 1920, height: 720 }), g = out.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0, 0, 1920, 720);

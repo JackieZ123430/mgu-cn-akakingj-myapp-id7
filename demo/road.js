@@ -221,4 +221,4 @@ function makeRoute() {
     return { set, step, info, kind: () => kind };
 }
 
-module.exports = { ROUTES, makeRoute, SIGNS, TYPES, SIDES, XS, DRIVES, DEFAULT, clean, signEvent, signsEvent, MAX_TOGETHER, AUTO_MS, AUTO_SIGNS, makeDrive, NAMES };
+module.exports = { ROUTES, makeRoute, SIGNS, TYPES, SIDES, XS, DRIVES, DEFAULT, clean, signEvent, signsEvent, AUTO_MS, AUTO_SIGNS, makeDrive };

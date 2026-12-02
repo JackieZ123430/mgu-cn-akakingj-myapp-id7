@@ -24,7 +24,7 @@ const MAX_TOGETHER = 3;
 const NAME = Object.fromEntries(SIGNS);
 
 export function makeRoad({ $, el, send, seg, segSync }) {
-  let multi = false, pick = [], side = 'right', x = 60;
+  let multi = false, pick = [], side = 'right', x = 60, auto = false;
   seg($('#roadSideSeg'), SIDES, (v) => send({ t: 'road', op: 'side', v }));
   seg($('#roadXSeg'), XS, (v) => send({ t: 'road', op: 'x', v }));
   seg($('#roadAutoSeg'), [[false, '끔'], [true, '켬 (8초마다)']], (v) => send({ t: 'road', op: 'auto', v }));
@@ -37,7 +37,11 @@ export function makeRoad({ $, el, send, seg, segSync }) {
     $('#roadSendMany').disabled = !pick.length;
     $('#roadSendMany').textContent = '함께 보내기' + (pick.length ? ' (' + pick.length + '장)' : '');
     $('#roadMany').style.display = multi ? '' : 'none';
+    if (multi) $('#roadMore').open = true;      // (1.21.0: its choice in the folded details, kept in sight while on)
+    moreNow();
   };
+  // (1.21.0) the folded details' choices now, on their summary
+  const moreNow = () => { $('#roadMoreNow').textContent = '· ' + SIDE_KO[side] + ' ' + x + ' m' + (multi ? ' · 여러 장' : '') + (auto ? ' · 자동 순환' : ''); };
   seg($('#roadMultiSeg'), [[false, '한 장씩'], [true, '여러 장 함께']], (v) => { multi = v === true; pick = []; segSync($('#roadMultiSeg'), multi); pickShow(); });
   const press = (type) => {
     if (!multi) { send({ t: 'road', op: 'sign', type }); return; }
@@ -57,6 +61,7 @@ export function makeRoad({ $, el, send, seg, segSync }) {
       const s = (extra && extra.road) || {};
       side = s.side || 'right'; x = s.x || 60;
       segSync($('#roadSideSeg'), side); segSync($('#roadXSeg'), x);
+      auto = s.auto === true; moreNow();
       segSync($('#roadAutoSeg'), s.auto === true); segSync($('#roadDriveSeg'), s.drive || 'off'); segSync($('#roadRouteSeg'), s.route || 'off');
       const rc = r && r.route;
       $('#roadRoute').textContent = !rc || rc.kind === 'off' ? '' : rc.name + ' · ' + (rc.state === 'pause' ? '지나옴, 다시 준비'
