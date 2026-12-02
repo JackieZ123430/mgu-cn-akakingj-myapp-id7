@@ -525,10 +525,11 @@ function fakeAm(opts) {
             };
             const probe = new AudioProbe({ signals: am.signals, log: { info() {}, warn() {} }, dataDir: path.join(root, 'tmp'), version: '0.7.0', spawn,
                 wait: async () => {}, etc: path.join(root, 'etc'), shm: path.join(root, 'shm'), proc: path.join(root, 'proc'),
-                mediaConfig: path.join(root, 'etc/mediaconfig/mediaapp_config_hu.xml'), tmp: path.join(root, 'tmp'), helper: '/x/mgu-sound-pcm' });
-            const marker = setTimeout(() => probe.mark('HEARD'), 5);
+                mediaConfig: path.join(root, 'etc/mediaconfig/mediaapp_config_hu.xml'), tmp: path.join(root, 'tmp'), helper: '/x/mgu-sound-pcm', askMs: 300 });
+            // (0.8.7) the person in the car answers each question: Heard to the first, Not heard to the next (the file)
+            const said = [];
+            probe.onStep = (st) => { if (/^Did you hear it\?/.test(st)) { said.push(st); setTimeout(() => probe.mark(said.length === 1 ? 'HEARD' : 'NOT HEARD'), 20); } };
             const text = await probe.run();
-            clearTimeout(marker);
             try { fs.unlinkSync(path.join(root, 'shm/smartx_OAPGenericOverlay_CF_48_STEREO_p_ringbuffer')); } catch (_) { /* not made */ }
             return { am, text, spawned, played };
         };
@@ -542,7 +543,11 @@ function fakeAm(opts) {
         assert.ok(!/candidates:.*_p_/.test(r.text), 'no shm file names as candidates');
         assert.deepStrictEqual(r.spawned[0].args, ['--probe', 'plug:smartx:Media_Overlay_Converter_Source_CF_24_MONO'], 'probe first');
         const tone = r.spawned.find((x) => x.args.length === 1 && x.args[0] === 'plug:smartx:OAPGenericOverlay_CF_48_STEREO');
-        assert.ok(tone && tone.bytes === 6 * 48000 * 4, 'one mono tone, 6 s: ' + (tone && tone.bytes));
+        assert.ok(tone && tone.bytes === 10 * 48000 * 4, 'one mono tone, 10 s (0.8.7): ' + (tone && tone.bytes));
+        // (0.8.7) after each tone the run waited for the answer - none skipped, each in the log
+        assert.ok(/ANSWER tone \(plug:smartx:OAPGenericOverlay_CF_48_STEREO\): HEARD/.test(r.text), 'the tone answered: ' + r.text.slice(-900));
+        assert.ok(/ANSWER file through BMW's player: NOT HEARD/.test(r.text), 'the file answered');
+        assert.ok(/answers: tone \(plug:smartx:OAPGenericOverlay_CF_48_STEREO\): HEARD; file through BMW's player: NOT HEARD/.test(r.text));
         assert.ok(/tool loader - .*\/lib64 /.test(r.text), 'the tool and its loader logged first');
         assert.ok(/own connection 42 gone after/.test(r.text), 'release confirmed');
         assert.ok(r.spawned.every((x) => /overlay/i.test(x.args[x.args.length - 1])), 'the tool only ever got overlay endpoints');

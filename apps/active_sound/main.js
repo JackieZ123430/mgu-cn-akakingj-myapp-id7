@@ -218,12 +218,14 @@ mgu.run({
                 Promise.all(stops).then(() => probe.run()).then((text) => {
                     const lines = (text || '').split('\n');
                     probeView.codes = qrTexts(text || '(no log)');
-                    probeView.summary = lines.filter((l) => /tool loader|tone result|candidates:|STOPPED|playFile:|MARK|connect OAP|STILL LISTED/.test(l)).slice(-7);
+                    probeView.summary = lines.filter((l) => /tool loader|tone result|STOPPED|playFile:|ANSWER|connect OAP|STILL LISTED/.test(l)).slice(-7);
                     log.info('audio probe: ' + probeView.codes.length + ' QR codes');
                 }, (e) => { probeView.codes = qrTexts('probe failed: ' + (e.stack || e)); })
                     .then(() => { clearInterval(tick); probeView.busy = false; probeView.index = 0; ovRetryAt = huRetryAt = Date.now() + 5000; dirty = true; });
             },
             probeHeard: () => { probe.mark('HEARD'); probeView.marks.push(probeView.elapsed + ' s: heard (' + (probeView.step || '').slice(0, 60) + ')'); },
+            // (0.8.7) the answer after a tone: not heard
+            probeNotHeard: () => { probe.mark('NOT HEARD'); probeView.marks.push(probeView.elapsed + ' s: not heard (' + (probeView.step || '').slice(0, 60) + ')'); },
             probeDucked: () => { probe.mark('MUSIC LOWER'); probeView.marks.push(probeView.elapsed + ' s: music lower'); },
             probeCode: (d) => { if (probeView.codes) probeView.index = Math.max(0, Math.min(probeView.codes.length - 1, probeView.index + d)); },
             exportWav: () => {

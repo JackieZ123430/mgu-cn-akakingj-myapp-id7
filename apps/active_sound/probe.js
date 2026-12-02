@@ -11,6 +11,8 @@
  *  3 per candidate endpoint: the PCM tool's --probe, then a quiet test tone (550 Hz, 6 s, -18 dBFS) - the person in
  *    the car presses Heard / Music lower, the log has the times
  *  4 control: the same tone as a WAV file through BMW's player (playFile) on the overlay instance
+ *  (0.8.7, the owner's: the run went on to the next tone before he could say he heard one) after each tone it waits for
+ *    the answer - Heard or Not heard, ASK_MS at most (no answer: logged so) - and the tones last TONE_S (10 s)
  *
  * 0.8.0 (after the G20's run of 30.11.2026): one mono tone - the overlay channel is 24 kHz mono
  * (Media_Overlay_Converter_Source_CF_24_MONO), so 0.7.0's left / right / both sounded the same; the tool's loader
@@ -33,7 +35,8 @@ const SOURCE = 'OAPGenericOverlay';
 const SINK = 'MediaSink_Front';
 const T = 2200;
 const RATE = 48000;
-const TONE_S = 6;
+const TONE_S = 10;                       // (0.8.7: 6 s before - over before the person in the car found the button)
+const ASK_MS = 30000;                     // (0.8.7) after each tone: the answer waited for this long at most
 const AMP = 0.125;                       // -18 dBFS
 const MAX_LINES = 700;
 const ALNUM = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
@@ -109,12 +112,36 @@ class AudioProbe {
         this.tmp = o.tmp || '/tmp';
         this.busy = false; this.lines = []; this.t0 = 0; this.step = '';
         this.am = null; this.player = null; this.owner = null; this.playerError = null;
+        this.asking = null; this.heardNow = false; this.answers = []; this.askMs = o.askMs || ASK_MS;
     }
     out(s) { if (this.lines.length < MAX_LINES) this.lines.push(s); }
     at() { return ((Date.now() - this.t0) / 1000).toFixed(1); }
     say(step) { this.step = step; this.out('[' + this.at() + ' s] ' + step); this.onStep(step); }
     /** The person in the car: what they hear, with the tone that was playing. */
-    mark(what) { if (this.busy) this.out('[' + this.at() + ' s] MARK ' + what + ' (during: ' + (this.step || '-') + ')'); }
+    mark(what) {
+        if (!this.busy) return;
+        this.out('[' + this.at() + ' s] MARK ' + what + ' (during: ' + (this.step || '-') + ')');
+        if (what === 'HEARD') this.heardNow = true;
+        // (0.8.7) the answer to the question after a tone
+        if (this.asking && (what === 'HEARD' || what === 'NOT HEARD')) { const a = this.asking; this.asking = null; a.done(what); }
+    }
+    /** (0.8.7) Whether the tone just played was heard: Heard during it counts; else asked, ASK_MS at most. */
+    async ask(what) {
+        let answer;
+        if (this.heardNow) answer = 'HEARD';
+        else {
+            this.say('Did you hear it? Press Heard or Not heard (' + Math.round(this.askMs / 1000) + ' s) - ' + what);
+            answer = await new Promise((resolve) => {
+                let timer = null;
+                this.asking = { done: (x) => { clearTimeout(timer); resolve(x); } };
+                timer = setTimeout(() => { if (this.asking) { this.asking = null; resolve('NO ANSWER'); } }, this.askMs);
+            });
+        }
+        this.heardNow = false;
+        this.answers.push(what + ': ' + answer);
+        this.out('[' + this.at() + ' s] ANSWER ' + what + ': ' + answer);
+        return answer;
+    }
 
     // ---------- 1 survey (read only) ----------
     readText(file, max) {
@@ -253,9 +280,11 @@ class AudioProbe {
         const pr = await this.runTool(['--probe', device], null, 4000);
         this.out('probe ' + device + ': exit ' + pr.code + (pr.out ? ' out ' + pr.out : '') + (pr.err ? ' err ' + pr.err : ''));
         if (pr.code !== 0) return false;
+        this.heardNow = false;
         this.say('TONE ' + device + ': 550 Hz (' + TONE_S + ' s) - press Heard when you hear it');
         const r = await this.runTool([device], toneBuffer(TONE_S), TONE_S * 1000 + 5000);
         this.out('tone ' + device + ': exit ' + r.code + (r.out ? ' out ' + r.out : '') + (r.err ? ' err ' + r.err : ''));
+        if (r.code === 0) await this.ask('tone (' + device + ')');
         return r.code === 0;
     }
 
@@ -271,19 +300,21 @@ class AudioProbe {
         const file = path.join(dir, 'probe-tones.wav');
         try {
             fs.writeFileSync(file, wavFile(toneBuffer(TONE_S))); fs.chmodSync(file, 0o644);
+            this.heardNow = false;
             this.say('FILE through BMW player: 550 Hz (' + TONE_S + ' s) - press Heard when you hear it');
             this.out('file ' + file);
             this.fileStarted = true; this.playerError = null;
             let r;
             try { r = await this.call(this.player, 'playFile', { path: file, languageCode: 0 }); } catch (e) { r = { error: e.message }; }
             this.out('playFile: ' + short(r, 160));
-            for (let i = 0; i < 10; i++) {
+            for (let i = 0; i < TONE_S + 2; i++) {
                 await this.wait(1000);
                 let tm = null; try { tm = await this.player.getValue('currentItemTime', 1500); } catch (_) { /* optional */ }
                 this.out('[' + this.at() + ' s] player time ' + short(tm, 60) + (this.playerError ? ' ERROR ' + short(this.playerError, 160) : ''));
                 if (this.playerError) break;
             }
             try { const ps = await this.player.getValue('playerState', 1500); this.out('playerState ' + short(ps, 120)); } catch (_) { /* optional */ }
+            await this.ask('file through BMW\'s player');
         } finally {
             for (const action of ['PRESS', 'RELEASE']) { try { await this.call(this.player, 'sendButtonEvent', { button: 'STOP', action }); } catch (_) { /* best effort */ } }
             try { fs.unlinkSync(file); } catch (_) { /* gone */ }
@@ -295,6 +326,7 @@ class AudioProbe {
     async run() {
         if (this.busy) return null;
         this.busy = true; this.lines = []; this.t0 = Date.now(); this.owner = null; this.fileStarted = false;
+        this.asking = null; this.heardNow = false; this.answers = [];
         this.out('=== Active Sound ' + this.version + ' audio probe ===');
         this.out('at ' + new Date().toISOString() + '  uid ' + (process.getuid ? process.getuid() : '?') + '  tool ' + this.helper + (fs.existsSync(this.helper) ? '' : ' (missing)'));
         const loader = fs.existsSync(this.helper) ? loaderOf(this.helper) : '-';
@@ -347,10 +379,12 @@ class AudioProbe {
         } catch (e) {
             this.out('[' + this.at() + ' s] STOPPED: ' + (e.message || e));
         } finally {
+            if (this.asking) { const a = this.asking; this.asking = null; a.done('STOPPED'); }
             this.say('5 release');
             await this.release();
             try { if (this.am) await this.audioManager('end'); } catch (e) { this.out('connections end: ' + (e.message || e)); }
             this.shmList('end');
+            this.out('answers: ' + (this.answers.join('; ') || 'none'));
             this.out('=== end, ' + this.at() + ' s ===');
             this.busy = false; this.step = '';
         }
@@ -363,4 +397,4 @@ class AudioProbe {
     }
 }
 
-module.exports = { AudioProbe, qrTexts, toneBuffer, wavFile, base45, loaderOf };
+module.exports = { TONE_S, ASK_MS, AudioProbe, qrTexts, toneBuffer, wavFile, base45, loaderOf };

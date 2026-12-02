@@ -237,18 +237,20 @@ function makeUi(G) {
         if (p.busy) {
             label(cv, 'Probe running: ' + (p.elapsed || 0) + ' s', EDGE + 28, TOP + 46, 26, t.text, W - 2 * EDGE - 56, { font: 'bold' });
             label(cv, p.step || '', EDGE + 28, TOP + 100, 24, t.accent2 || t.text, W - 2 * EDGE - 56);
-            label(cv, 'Press Heard every time the test tone comes out of the speakers. Say where in the chat (front, rear, all speakers).', EDGE + 28, TOP + 150, 20, t.dim, W - 2 * EDGE - 56);
+            label(cv, 'After each tone the probe waits for your answer: Heard or Not heard (30 s at most). Say where in the chat (front, rear, all speakers).', EDGE + 28, TOP + 150, 20, t.dim, W - 2 * EDGE - 56);
             (p.marks || []).slice(-5).forEach((m, i) => label(cv, m, EDGE + 28, TOP + 200 + i * 32, 18, t.dim, W - 2 * EDGE - 56));
             btn(cv, t, EDGE, 360, 'Heard', a.probeHeard, { key: 'P_HEARD' });
-            btn(cv, t, EDGE + 376, 360, 'Music lower', a.probeDucked, { key: 'P_DUCK' });
+            // (0.8.7) the answer after a tone: the run waits for it
+            btn(cv, t, EDGE + 376, 360, 'Not heard', a.probeNotHeard, { key: 'P_NOTHEARD' });
+            btn(cv, t, EDGE + 752, 360, 'Music lower', a.probeDucked, { key: 'P_DUCK' });
             return;
         }
         label(cv, 'Audio probe: can the head unit play live sound on top of CarPlay?', EDGE + 28, TOP + 46, 26, t.text, W - 2 * EDGE - 56, { font: 'bold' });
         [
             'Park. Optional: play music on CarPlay at a low volume, to hear whether it gets quieter.',
             '1 reads the audio setup (read only)  2 connects BMW\'s app overlay channel  3 a quiet live test tone (PCM tool)',
-            '4 the same tone as a file through BMW\'s player  5 ends its own connection. About one minute.',
-            'Press Heard when you hear a tone, Music lower when the music drops. The result comes as QR codes.',
+            '4 the same tone as a file through BMW\'s player  5 ends its own connection. A few minutes.',
+            'After each tone it waits for you: Heard or Not heard. Music lower when the music drops. The result comes as QR codes.',
             vm.probeNote || '',
         ].forEach((l, i) => label(cv, l, EDGE + 28, TOP + 100 + i * 40, 20, i === 4 ? t.warn : t.dim, W - 2 * EDGE - 56));
         btn(cv, t, EDGE, 360, 'Start probe', a.probeStart, { key: 'P_START' });
