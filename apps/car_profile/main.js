@@ -285,8 +285,9 @@ mgu.run({
                 column(0, [['Display', 'Display']]);
                 // (the clock's two rows; under them the gauges' ends: the G-force circle, the speedometer, boost)
                 column(1, [['Clock', 'Clock'], [['G-force', 'Gauges'], 'Gauges']]);
-                // (under the battery: which AK cluster comes up at every start)
-                column(2, [['Battery', 'Battery'], ['Cluster', 'Cluster']]);
+                // (1.17.6, the owner's: Start on the cluster gone - the AK clusters keep the cluster for the one on it when
+                // the car was last switched off, Layouts 0.87.1 / ID8 0.34.0; Show on the cluster stays as it was left)
+                column(2, [['Battery', 'Battery']]);
             }
             // whether the other apps have it, in the header (each text translated whole)
             const n = Object.keys(P.valuesOf(settings, state.car && state.car.kind(), state.car && state.car.sport())).length;

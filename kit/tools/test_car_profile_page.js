@@ -81,7 +81,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
         settings.set('engine', 'petrol');
         assert.strictEqual(await has(), false, 'a petrol car: no battery');
         assert(titles().indexOf('Battery') < 0, 'nor its panel');
-        assert(targets().some((q) => q.key === 'row_clusterStart'), 'the cluster panel still there');
+        assert(titles().indexOf('Cluster') < 0 && !targets().some((q) => q.key === 'row_clusterStart'), 'no Start on the cluster (1.17.6: gone)');
         settings.set('engine', 'phev');
         assert.strictEqual(await has(), true, 'Plug-in hybrid set');
         settings.set('engine', 'auto');
@@ -316,7 +316,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
             const nameEnd = name.x + last.textWidth(name.str, name.size, name.o), valStart = val.x - last.textWidth(val.str, val.size, val.o);
             assert(nameEnd + 8 <= valStart, q.key + ': its name ends at ' + nameEnd.toFixed(1) + ', its value starts at ' + valStart.toFixed(1));
         }
-        assert(seenRows >= 13, seenRows + ' rows looked at');   // (1.16.0: the signs' two rows on their own tab now)
+        assert(seenRows >= 12, seenRows + ' rows looked at');   // (1.16.0: the signs' two rows on their own tab now; 1.17.6: Start on the cluster gone)
         last.texts.length = 0;
         s.set('powerUnit', 'kw'); s.set('torqueUnit', 'nm');
         assert.deepStrictEqual([s.display('powerMax'), s.display('torqueMax')], ['Auto  \u00b7  215 kW', 'Auto  \u00b7  420 Nm'], 'or the units set here');
