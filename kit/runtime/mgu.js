@@ -831,6 +831,7 @@ async function runInner(impl) {
     const themeNow = () => themes.theme(settings.get('theme'), settings.get('skin'));
     const display = new Display(ui, log, SPEC, settings, themeNow);
     ui.display = display;
+    display.frontCcu(require('./signals'));
     const ctx = {
         app, ui, settings, log, spec: SPEC, dataDir: DATA_DIR, display, widget, background,
         signals: require('./signals'),
