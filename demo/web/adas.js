@@ -23,6 +23,9 @@ export function makeAdas({ $, el, send, seg, segSync }) {
 
   seg($('#adasModeSeg'), [['off', '끔'], ['manual', '직접 배치'], ['auto', '자동 장면']], (v) => send({ t: 'adas', op: 'mode', v }));
   seg($('#adasLightSeg'), [['none', '없음'], ['red', '빨강'], ['yellow', '노랑'], ['green', '초록']], (v) => send({ t: 'adas', op: 'light', v }));
+  // (1.20.0) the left-turn arrow; the camera's lanes
+  seg($('#adasArrowSeg'), [[false, '끔'], [true, '켬']], (v) => send({ t: 'adas', op: 'arrow', v }));
+  seg($('#adasLanesSeg'), [['off', '끔'], ['straight', '직선'], ['left', '왼쪽으로 굽음'], ['right', '오른쪽으로 굽음'], ['change', '차선 변경 (왼쪽 · 오른쪽 반복)']], (v) => send({ t: 'adas', op: 'lanes', v }));
   seg($('#adasStwSeg'), [['off', '끔'], ['green', '녹색 (차선 인식)'], ['yellow', '노랑 (손 뗌 1차)'], ['red', '빨강 (2차 · 차선 잃음)']], (v) => send({ t: 'adas', op: 'stw', v }));
   seg($('#adasMoveSeg'), Object.keys(MOVE_NAME).map((k) => [k, MOVE_NAME[k]]), (v) => { if (sel) send({ t: 'adas', op: 'set', id: sel, move: v }); });
   // (where each kind is put first: a person and a cyclist at the road's right edge, the rest in our lane ahead)
@@ -61,10 +64,26 @@ export function makeAdas({ $, el, send, seg, segSync }) {
     }
     c.restore();
   }
+  // (1.20.0) the camera's lanes (world.lanes): the road bent as they are (m + left z m ahead), our car where it is in them
+  const LANE_KO = { straight: '직선', left: '왼쪽으로 굽음', right: '오른쪽으로 굽음', change: '차선 변경' };
+  const lanesNow = () => (world && world.lanes) || null;
+  const bendAt = (z) => { const L = lanesNow(); return L ? L.c * Math.max(0, z) * Math.max(0, z) / 2 : 0; };
+  const XB = (lat, z) => X(lat - bendAt(z));
+  function line(lat, stroke) {
+    c.beginPath();
+    for (let y = H; y >= 0; y -= 8) { const z = Z_OF(y), x = XB(lat, z); if (y === H) c.moveTo(x, y); else c.lineTo(x, y); }
+    if (stroke) c.stroke();
+  }
   function draw() {
     c.clearRect(0, 0, W, H);
     // the road: five lanes, ours in the middle; the edges; every 20 m
-    c.fillStyle = '#1b2027'; c.fillRect(X(-2.5 * LANE), 0, X(2.5 * LANE) - X(-2.5 * LANE), H);
+    c.fillStyle = '#1b2027';
+    if (lanesNow()) {
+      c.beginPath();
+      for (let y = H; y >= 0; y -= 8) { const z = Z_OF(y); if (y === H) c.moveTo(XB(-2.5 * LANE, z), y); else c.lineTo(XB(-2.5 * LANE, z), y); }
+      for (let y = 0; y <= H; y += 8) c.lineTo(XB(2.5 * LANE, Z_OF(y)), y);
+      c.closePath(); c.fill();
+    } else c.fillRect(X(-2.5 * LANE), 0, X(2.5 * LANE) - X(-2.5 * LANE), H);
     const on = state && state.mode !== 'off';
     // (our lane's lines in the steering assist's colour, as the ADAS look draws them with the cruise control on)
     const tone = on && STW[state.stw] ? STW[state.stw] : null;
@@ -72,13 +91,14 @@ export function makeAdas({ $, el, send, seg, segSync }) {
     for (let i = -2; i <= 3; i++) {
       const lat = (i - 0.5) * LANE, x = X(lat), edge = i === -2 || i === 3, ours = i === 0 || i === 1;
       c.strokeStyle = ours && tone ? tone : edge ? '#c8ccd2' : '#7d8590'; c.lineWidth = ours && tone ? 2.5 : edge ? 2 : 1.2;
-      c.setLineDash(edge || (ours && tone) ? [] : [8, 9]); c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke();
+      c.setLineDash(edge || (ours && tone) ? [] : [8, 9]);
+      if (lanesNow()) line(lat, true); else { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
     }
     c.setLineDash([]);
     c.font = '10px ' + FONT; c.fillStyle = '#7d8590'; c.textAlign = 'left'; c.textBaseline = 'middle';
     for (let z = 20; z < Z1; z += 20) { const y = Y(z); c.fillRect(2, y, 6, 1); c.fillText(z + ' m', 10, y); }
     // our car (its back at 0)
-    const ox = X(0), oy0 = Y(0), oy1 = Y(4.7);
+    const ox = X(-((lanesNow() && lanesNow().p) || 0)), oy0 = Y(0), oy1 = Y(4.7);
     c.strokeStyle = '#4ea1ff'; c.fillStyle = '#1f3550'; c.lineWidth = 2;
     c.beginPath(); c.roundRect ? c.roundRect(ox - 1.9 * W / (4 * LAT), oy1, 1.9 * W / (2 * LAT), oy0 - oy1, 4) : c.rect(ox - 1.9 * W / (4 * LAT), oy1, 1.9 * W / (2 * LAT), oy0 - oy1); c.fill(); c.stroke();
     c.fillStyle = '#cfe3ff'; c.textAlign = 'center'; c.fillText('내 차', ox, oy0 + 9);
@@ -86,11 +106,16 @@ export function makeAdas({ $, el, send, seg, segSync }) {
     if (on && world && LIGHT[world.light]) {
       c.fillStyle = '#0d1014'; c.fillRect(W - 30, 8, 22, 46);
       ['red', 'yellow', 'green'].forEach((k, i) => { c.fillStyle = world.light === k ? LIGHT[k] : '#2a2f36'; c.beginPath(); c.arc(W - 19, 17 + i * 14, 5, 0, 7); c.fill(); });
+      // (1.20.0) the left-turn arrow below them
+      c.fillStyle = '#0d1014'; c.fillRect(W - 30, 54, 22, 14);
+      c.fillStyle = world.arrow ? LIGHT.green : '#2a2f36'; c.font = 'bold 12px ' + FONT; c.textAlign = 'center'; c.fillText('←', W - 19, 61);
     }
-    if (!on) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 0, W, H); c.fillStyle = '#c9d1d9'; c.font = '13px ' + FONT; c.textAlign = 'center'; c.fillText('끔 - 카메라가 보는 것 없음', W / 2, H / 2); return; }
+    const L = lanesNow();
+    if (L) { c.fillStyle = '#9aa4ae'; c.font = '10px ' + FONT; c.textAlign = 'right'; c.fillText('차선: ' + (LANE_KO[L.mode] || L.mode) + (L.mode === 'change' ? (L.p > 0.05 && L.p < LANE - 0.05 ? ' · 건너는 중' : L.p >= LANE - 0.05 ? ' · 왼쪽 차선' : ' · 처음 차선') : ''), W - 36, H - 8); }
+    if (!on) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 0, W, H); c.fillStyle = '#c9d1d9'; c.font = '13px ' + FONT; c.textAlign = 'center'; c.fillText(L ? '차·사람 끔 - 차선만 보냅니다' : '끔 - 카메라가 보는 것 없음', W / 2, H / 2); return; }
     shown().forEach((o) => {
       const [bw, bl] = SIZE[o.type] || [1.8, 4.5];
-      const x = X(o.lat), y = (Y(o.z) + Y(o.z + bl)) / 2, w = Math.max(5, bw * W / (2 * LAT)), h = Math.max(5, Y(o.z) - Y(o.z + bl));
+      const x = XB(o.lat, o.z), y = (Y(o.z) + Y(o.z + bl)) / 2, w = Math.max(5, bw * W / (2 * LAT)), h = Math.max(5, Y(o.z) - Y(o.z + bl));
       const seen = o.z > 0;
       c.globalAlpha = seen ? 1 : 0.35;
       body(o, x, y, w, h);
@@ -144,6 +169,8 @@ export function makeAdas({ $, el, send, seg, segSync }) {
       segSync($('#adasModeSeg'), state ? state.mode : 'off');
       segSync($('#adasLightSeg'), state ? state.light : 'none');
       segSync($('#adasStwSeg'), state ? state.stw : 'off');
+      segSync($('#adasArrowSeg'), state ? state.arrow === true : false);
+      segSync($('#adasLanesSeg'), state ? state.lanes || 'off' : 'off');
       if (!drag) info();
       draw();
     },

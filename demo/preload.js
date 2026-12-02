@@ -95,9 +95,27 @@ process.on('message', (m) => {
 /* ---------------- (1.16.0) the front camera: the road users, the light ahead, the car ahead (demo/adas.js's world) ----------------
    As AK Cluster Layouts' adas_feed.js reads them (the owner's drives of Nov 29 2026): ObjectRecognition's
    objectRecognitionInfo[] and ObjectPosition's objectPositionInfo[] in the same order (paired by place), positionX m
-   ahead, positionY m to the LEFT; the light's colour 0 red, 2 green, 3 yellow (ID 63 colour 15: none); the car ahead
+   ahead, positionY m to the LEFT; the light's colour 0 red, 2 green, 3 yellow (ID 63 colour 15: none), trafficLightArrow 1
+   the left-turn arrow lit (1.20.0, 잼님's drives of Dec 1 2026: with red or green); the car ahead
    by its object ID (255: none). Each veh message: about 20 a second, as the car's 18. */
 const OBJ_IF = 'de.bmw.environmentalmodel.ObjectRecognitionFrontCamera2', TL_IF = 'de.bmw.environmentalmodel.TrafficLightRecognitionFrontCameraLegacy', GAP_IF = 'de.bmw.dass.GapVehicleAhead';
+/* (1.20.0) the camera's lanes, as AK Cluster Layouts' adas_lanes.js reads them (its test's fields, the drives of Nov 29
+   2026): laneRecognitionFront.widthEgoLane (m); laneBoundaryFront[] { existenceProbability, pointSegment1.y (m, + left),
+   horizontalCurvatureSegment1 (1/m, + left), curvatureChangeSegment1, headingAngleSegment1, viewRange };
+   laneBoundaryPropertiesFront[].typeInfo.type (DASHED, SOLID) in the same order; about 16 - 18 a second (here each veh
+   message's 20). LaneChange { laneChange: 1 left, 2 right } once as our car crosses. */
+const LANE_IF = 'de.bmw.environmentalmodel.LaneBoundaries';
+let laneN = null;
+function laneSignals(feed, L) {
+    if (!L) { laneN = null; return; }
+    fire(LANE_IF, 'LaneBoundaries', {
+        laneRecognitionFront: { widthEgoLane: L.width },
+        laneBoundaryFront: L.bounds.map((y) => ({ existenceProbability: 0.95, pointSegment1: { y }, horizontalCurvatureSegment1: L.c, curvatureChangeSegment1: 0, headingAngleSegment1: 0, viewRange: 80 })),
+        laneBoundaryPropertiesFront: L.kinds.map((type) => ({ typeInfo: { type } })),
+    }, feed);
+    if (laneN !== null && L.n > laneN && L.dir) fire(LANE_IF, 'LaneChange', { laneChange: L.dir === 'left' ? 1 : 2 }, feed);
+    laneN = L.n;
+}
 const CLASS = { pedestrian: 'PEDESTRIAN', cyclist: 'CYCLIST', bike: 'BIKE_MOTORBIKE_MOPED', sedan: 'CAR_WITH_OR_WITHOUT_TRAILER', truck: 'TRUCK_BUS_VAN' };
 const MOVE = { same: 'MOVING_OBJECT_MOVEMENT_DIRECTION_SAME_AS_EGOVEHICLE', oncoming: 'MOVING_OBJECT_MOVEMENT_DIRECTION_ONCOMMING',
     stopped: 'STOPPED_OBJECT_MOVEMENT_DIRECTION_WAS_SAME_AS_EGOVEHICLE', parked: 'STATIONARY_OR_PARKING_OBJECT_UNKNOWN' };
@@ -106,6 +124,7 @@ const CUT = { in_left: 'CUTTING_IN_FROM_LEFT', in_right: 'CUTTING_IN_FROM_RIGHT'
 const COLOUR = { red: 0, green: 2, yellow: 3 };
 let adasWas = false;
 function adasSignals(feed, w) {
+    try { laneSignals(feed, w && w.lanes); } catch (e) { /* an app without them */ }
     const on = !!(w && Array.isArray(w.objs) && (w.objs.length || w.light !== 'none'));
     if (!on && !adasWas) return;
     adasWas = on;
@@ -113,11 +132,11 @@ function adasSignals(feed, w) {
     const seen = on ? w.objs.filter((o) => o.z > 0 && o.z < 240) : [];
     fire(OBJ_IF, 'ObjectRecognition', { numberOfObjects: seen.length, objectRecognitionInfo: seen.map((o) => ({ objectID: o.id, classificationType: CLASS[o.type] || 'UNKNOWN',
         statusMovement: MOVE[o.move] || MOVE.same, drivingTubeMapping: TUBE[o.tube] || 'OBJECT_NOT_IN_A_LANE', modeLateral: CUT[o.cut] || 'NO_LATERAL_MOVEMENT' })) });
-    fire(OBJ_IF, 'ObjectPosition', { objectPositionInfo: seen.map((o) => ({ positionX: Math.round(o.z * 100) / 100, positionY: Math.round(-o.lat * 100) / 100, objectPositionInfoInvalidFlags: 254 })) });
+    fire(OBJ_IF, 'ObjectPosition', { objectPositionInfo: seen.map((o) => ({ positionX: Math.round(o.z * 100) / 100, positionY: typeof o.y === 'number' ? o.y : Math.round(-o.lat * 100) / 100, objectPositionInfoInvalidFlags: 254 })) });
     const c = on ? COLOUR[w.light] : undefined;
     // ((1.17.0) the public list's light drive: a light with no distance of its own, x 255 - AK HUD Info takes the list's)
     fire(TL_IF, 'RecognitionTrafficLightCamera', c === undefined ? { trafficLightID: 63, trafficLightColor: 15, trafficLightArrow: 0, trafficLightStatus: 0 }
-        : { trafficLightID: 4, trafficLightColor: c, trafficLightArrow: 0, trafficLightStatus: 0, trafficLightPositionX: w.lightNoX ? 255 : 60, trafficLightPositionY: 150, trafficLightPositionZ: 45, qualityRecognitionTrafficLight: 6 });
+        : { trafficLightID: 4, trafficLightColor: c, trafficLightArrow: w.arrow ? 1 : 0, trafficLightStatus: 0, trafficLightPositionX: w.lightNoX ? 255 : 60, trafficLightPositionY: 150, trafficLightPositionZ: 45, qualityRecognitionTrafficLight: 6 });
     feed(GAP_IF, 'DataFrontVehicle', { frontVehicleObjectID: on && w.lead ? w.lead : 255 });
 }
 
@@ -129,7 +148,7 @@ const CAM_IF = 'de.bmw.environmentalmodel.SignRecognitionFrontCamera', CAM_EV = 
 const POS_IF = 'de.bmw.infotainment.navigation.positioning.Positioning';
 const GUIDE_IF = 'de.bmw.infotainment.navigation.guiding.Guidance';
 // ((1.17.0) the camera's signs and the car's position too: AK HUD Info reads them only with a proxy)
-const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, 'de.bmw.dass.TrafficSignRecognition', CAM_IF, POS_IF];
+const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, LANE_IF, 'de.bmw.dass.TrafficSignRecognition', CAM_IF, POS_IF];
 const BUS = {};
 const wrappedSignals = new WeakMap();
 function fire(iface, ev, value, feedFn) {

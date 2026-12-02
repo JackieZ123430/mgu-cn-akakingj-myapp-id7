@@ -1,10 +1,11 @@
 {
-  "comment": "The MGU demo's car's interface catalog (1.17.0): only what the demo sends (demo/preload.js), for an app's signal survey (app.json \"survey\", kit/runtime/survey_fit.js) - what the car's own catalog declares when the app is built or installed on it. The ids are the demo's, not a car's: SOME/IP's ranges (getters 1 - 32767, notifiers and events 32768 - 65535).",
+  "comment": "The MGU demo's car's interface catalog (1.17.0; 1.20.0 the camera's lanes): only what the demo sends (demo/preload.js), for an app's signal survey (app.json \"survey\", kit/runtime/survey_fit.js) - what the car's own catalog declares when the app is built or installed on it. The ids are the demo's, not a car's: SOME/IP's ranges (getters 1 - 32767, notifiers and events 32768 - 65535).",
   "interfaces": {
     "de.bmw.environmentalmodel.SignRecognitionFrontCamera": { "events": [{ "name": "TrafficSignRecognitionFrontCamera", "eventId": 32769 }] },
     "de.bmw.dass.TrafficSignRecognition": { "events": [{ "name": "TrafficSignRecognition", "eventId": 32769 }] },
     "de.bmw.environmentalmodel.ObjectRecognitionFrontCamera2": { "events": [{ "name": "ObjectRecognition", "eventId": 32769 }, { "name": "ObjectPosition", "eventId": 32770 }] },
     "de.bmw.environmentalmodel.TrafficLightRecognitionFrontCameraLegacy": { "events": [{ "name": "RecognitionTrafficLightCamera", "eventId": 32769 }] },
+    "de.bmw.environmentalmodel.LaneBoundaries": { "events": [{ "name": "LaneBoundaries", "eventId": 32769 }, { "name": "LaneChange", "eventId": 32770 }] },
     "de.bmw.dass.GapVehicleAhead": { "fields": [{ "name": "DataFrontVehicle", "getter": 1, "notifier": 32769 }] },
     "de.bmw.infotainment.navigation.positioning.Positioning": { "fields": [{ "name": "currentLocation", "getter": 1, "notifier": 32769 }] }
   },
@@ -13,6 +14,7 @@
     "de.bmw.dass.TrafficSignRecognition": { "1": 1 },
     "de.bmw.environmentalmodel.ObjectRecognitionFrontCamera2": { "1": 1 },
     "de.bmw.environmentalmodel.TrafficLightRecognitionFrontCameraLegacy": { "1": 1 },
+    "de.bmw.environmentalmodel.LaneBoundaries": { "1": 1 },
     "de.bmw.dass.GapVehicleAhead": { "1": 1 },
     "de.bmw.infotainment.navigation.positioning.Positioning": { "1": 1 }
   }

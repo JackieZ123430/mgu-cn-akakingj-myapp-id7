@@ -10,7 +10,7 @@ const SIGNS = [
   ['DS_ROAD_WORKS', '공사 중'], ['DS_TRAFFIC_LIGHT', '신호기'], ['DS_SPLIPPERY_ROAD', '미끄러운 도로'], ['DS_ANIMAL_CROSSING', '야생동물'],
   ['DS_RIGHT_DOWNWARDS', '내리막'], ['DS_RIGHT_UPWARDS', '오르막'], ['DS_TRAIN_CROSS', '철길 건널목'], ['DS_TWO_WAY_TRAFFIC', '양측방 통행'],
   ['DS_BYCICLE_CROSSING', '자전거'], ['DS_RIVER_BANK', '강변도로'], ['DS_CROSS_ROAD_SMALL_ROAD', '우선도로'], ['DS_LOW_FLYING_AIRCRAFT', '비행기'],
-  ['STOP_SIGN', '일시정지'], ['GIVE_WAY', '양보'], ['NO_ENTRY', '진입금지'], ['VEHICLES_PROHIBITED', '자동차 통행금지'],
+  ['STOP_SIGN', '일시정지'], ['GIVE_WAY', '양보'], ['NO_ENTRY', '진입금지'], ['VEHICLES_PROHIBITED', '자동차 통행금지'], ['ALL_VEHICLES_PROHIBITED', '통행금지'],
   ['ROUNDABOUT_SIGN', '회전교차로'], ['NO_STANDING_ANYTIME', '주정차 금지'], ['NO_PASSING_SIGN', '앞지르기 금지'], ['WITHDRAWAL_NO_PASSING_SIGN', '앞지르기 해제'],
 ];
 const SIDES = [['right', '오른쪽'], ['overhead', '머리 위'], ['left', '왼쪽 (중앙분리대)'], ['side', '옆길 (안 보임)']];
