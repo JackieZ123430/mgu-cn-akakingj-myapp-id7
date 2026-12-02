@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The controller gate's boot guard counts a start as healthy when the head unit shuts down normally with the HMI still running the gate, not only when the HMI ran 2 minutes with it. Short power-ons (unlocking the car, a quick stop) no longer count as failed starts, which left the gate out after two of them and the apps without the controller. Store tool `mgu-inputgate` 1.2.2 (a new version also clears the guard's count, so the gate loads again at the next head-unit start).
+
 ## idrive7-apps mgu-renderd 2.1.20
 
 - Text stays drawn when several apps with large fonts (Korean, Chinese, Japanese) are open or opened one after another. Glyph atlases share bounded texture pages (64 MiB in all), and an atlas is freed with the last app that uses it. All atlases shared one 2048x4096 texture that nothing freed: once it was full, a later font (the Korean one, 1024x2976) was refused, and every Korean text of the apps that came after it was left out while the Latin text still drew. Same change as mgu-store's `native/mgu-render` (0.6.23).

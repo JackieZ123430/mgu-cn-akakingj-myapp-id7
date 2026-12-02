@@ -1,8 +1,8 @@
 {
   "id": "dyno",
+  "version": "1.9.21",
   "title": "Virtual Dyno",
   "description": "Power and torque curves from a full-throttle pull, saved and compared",
-  "version": "1.9.20",
   "vendor": "custom",
   "loggingId": "OA98",
   "iconGlyph": "dyno",

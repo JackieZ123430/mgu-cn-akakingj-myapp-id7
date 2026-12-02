@@ -7,7 +7,8 @@ module.exports = {
    "CentralLockingSystemAndPanelStatus"
   ],
   "de.bmw.body.Light": [
-   "StatusFunctionsIndicators"
+   "StatusFunctionsIndicators",
+   "StatusFunctionsIndicators2"
   ],
   "de.bmw.body.steeringwheelcomfort.SteeringWheelClimate": [
    "heatingState"
@@ -84,6 +85,7 @@ module.exports = {
    "statusAmbientLightInteriorColour"
   ],
   "de.bmw.infotainment.misc.MDrive": [
+   "controlDisplayMSystems",
    "dataDisplayGearbox",
    "statusMSystem"
   ],
