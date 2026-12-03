@@ -58,10 +58,10 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
     await frame();
     const targets = () => last.targets.filter((q) => /^row_/.test(q.key));
 
-    await check('a place on one of the three tabs for every setting, none overlapping', async () => {
+    await check('a place on one of the two tabs for every setting, none overlapping (1.17.7: the Signs tab gone)', async () => {
         settings.set('engine', 'phev');     // (the plug-in hybrid's rows too)
         const all = [];
-        for (const i of [2, 1, 0]) {
+        for (const i of [1, 0]) {
             await tab(i);
             const t = targets();
             t.forEach((a) => t.forEach((b) => {
@@ -91,7 +91,7 @@ const check = (name, fn) => fn().then(() => { n++; console.log('ok   ' + name); 
     await check('the apps that follow each setting: on its row, whole, inside it (11 px at least)', async () => {
         settings.set('engine', 'phev');
         let seen = 0;
-        for (const i of [0, 1, 2]) {
+        for (const i of [0, 1]) {
             await tab(i); await frame();
             for (const q of targets()) {
                 const who = (P.FOLLOW[q.key.slice(4)] || []).join(', ');

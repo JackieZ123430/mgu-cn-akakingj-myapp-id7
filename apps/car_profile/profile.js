@@ -15,7 +15,7 @@ const fs = require('fs');
 // what the profile sets, in Settings order; FOLLOW: the apps that follow each (their app.json "profile")
 const KEYS = ['engine', 'lightStart', 'lightRed', 'shiftAt', 'rpmScale', 'redline', 'coldLimit', 'coldGuard', 'warmOil',
     'warmCoolant', 'warmGearbox', 'hotOil', 'hotCoolant', 'hotGearbox', 'speedUnit', 'tempUnit', 'pressUnit', 'fuelUnit', 'torqueUnit', 'powerUnit',
-    'skin', 'theme', 'layout', 'renderer', 'demo', 'signSpeedLimit', 'signRoad', 'signNoStopping', 'signSpeedCams', 'signTrafficLight', 'distCamera', 'distBump', 'distLight', 'clock', 'eFullKm', 'gMax', 'speedMax', 'boostMax',
+    'skin', 'theme', 'layout', 'renderer', 'demo', 'clock', 'eFullKm', 'gMax', 'speedMax', 'boostMax',
     'powerMax', 'torqueMax'];
 const FOLLOW = {
     // (the AK clusters' Car > Engine, Layouts, Centre and ID8 alike, has the same five; the other apps take a plug-in hybrid
@@ -52,18 +52,7 @@ const FOLLOW = {
     layout: ['All apps with a screen layout, AK Cluster Info too'],
     renderer: ['All apps with a renderer setting, AK Cluster Info too'],
     demo: ['All apps with demo data, AK Cluster Layouts, Centre and Info too'],
-    // the AK clusters' speed limit sign (with the camera's signs beside it), and whether no stopping signs are among those
-    // (Nov 28 2026, the owner: read every half minute in town, off by default)
-    signSpeedLimit: ['AK Cluster Layouts and ID8'],
-    signRoad: ['AK HUD Info, AK Cluster Layouts and ID8'],
-    signNoStopping: ['AK HUD Info, AK Cluster Layouts and ID8'],
-    // (1.16.0, the owner's: the AK apps' common sign settings here too) the speed camera ahead, the traffic light, and how
-    // far each is - the speed camera's (on at first in each app), the speed bump's, the light's
-    signSpeedCams: ['AK HUD Info, AK Cluster Layouts and ID8'],
-    signTrafficLight: ['AK HUD Info, AK Cluster Layouts and ID8'],
-    distCamera: ['AK HUD Info, AK Cluster Layouts and ID8'],
-    distBump: ['AK HUD Info, AK Cluster Layouts and ID8'],
-    distLight: ['AK HUD Info, AK Cluster Layouts and ID8'],
+    // (1.17.7, the owner's: "표지판 관련은 개별로") the signs, the traffic light and the distances: each AK app's own now
     // the AK clusters' clock, and a plug-in hybrid's electric range when full (1.15.0: the tank's size and Fuel % from
     // gone - the fuel gauges are the engine unit's own tank level)
     clock: ['AK Cluster Layouts, Centre and ID8'],

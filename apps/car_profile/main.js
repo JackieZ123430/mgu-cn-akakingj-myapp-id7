@@ -245,8 +245,9 @@ mgu.run({
         }
 
         let page = 0;
-        // (1.16.0: the AK apps' signs, the traffic light and the distances their own tab)
-        const TABS = ['Car', 'Display and clock', 'Signs'];
+        // (1.16.0: the AK apps' signs, the traffic light and the distances their own tab; 1.17.7, the owner's: gone - each AK
+        // app's own)
+        const TABS = ['Car', 'Display and clock'];
         function render() {
             const t = ctx.theme();
             const cv = ctx.canvas(W, H).clear(t.bg);
@@ -275,10 +276,6 @@ mgu.run({
                 // of four and three no longer fit the page)
                 column(1, [[['Warm-up', 'Too hot'], 'Warm-up and too hot']]);
                 column(2, [['Units', 'Units']]);
-            } else if (page === 2) {
-                // (1.16.0) the speed limit sign, no stopping, the speed camera and the traffic light; how far each is
-                column(0, [['Signs', 'Signs and traffic light']]);
-                column(1, [['Distances', 'Distances']]);
             } else {
                 // the screens' look (every app), then the AK clusters' clock and a plug-in hybrid's battery (1.15.0: the
                 // fuel's two rows gone)
@@ -297,7 +294,7 @@ mgu.run({
             return ui.image('MAIN_GFX', cv);
         }
 
-        if (ctx.onTab) ctx.onTab((i) => { page = i === 1 || i === 2 ? i : 0; return render(); });
+        if (ctx.onTab) ctx.onTab((i) => { page = i === 1 ? 1 : 0; return render(); });
         settings.onChange(() => { unitsShown(); return render(); });
         ctx.loop('MAIN', 2, render);
         render().then(() => ctx.log.info('first frame done')).catch((e) => ctx.log.warn('first render: ' + e));
